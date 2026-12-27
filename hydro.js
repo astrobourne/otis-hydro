@@ -20,6 +20,17 @@ const dpx = new Float64Array(nx * ny);
 const dpy = new Float64Array(nx * ny);
 const dE = new Float64Array(nx * ny);
 
+// initialise gradient arrays
+const drho_dx = new Float64Array(nx * ny);
+const dpx_dx = new Float64Array(nx * ny);
+const dpy_dx = new Float64Array(nx * ny);
+const dE_dx = new Float64Array(nx * ny);
+
+const drho_dy = new Float64Array(nx * ny);
+const dpx_dy = new Float64Array(nx * ny);
+const dpy_dy = new Float64Array(nx * ny);
+const dE_dy = new Float64Array(nx * ny);
+
 // initialise integration parameters
 let t = 0.0;
 let dt = 0.001;
@@ -131,6 +142,33 @@ function draw() {
 	}
 
 	ctx.putImageData(image, 0, 0);
+}
+
+// Gradients
+
+function computeLimitedSlope(left, center, right) {
+    const deltaLeft = center - left;
+    const deltaRight = right - center;
+    if (deltaLeft * deltaRight <= 0) {
+        return 0; // Prevents new extrema
+    }
+    return (2 * deltaLeft * deltaRight) / (deltaLeft + deltaRight + 1e-10); // Avoid division by zero
+}
+
+function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            const kLeft = index((i - 1 + nx) % nx, j);
+            const kRight = index((i + 1) % nx, j);
+            const kDown = index(i, (j - 1 + ny) % ny);
+            const kUp = index(i, (j + 1) % ny);
+
+            // Compute the gradients
+            dQuantity_dx[k] = computeLimitedSlope(quantity[kLeft], quantity[k], quantity[kRight]) / dx;
+            dQuantity_dy[k] = computeLimitedSlope(quantity[kDown], quantity[k], quantity[kUp]) / dx;
+        }
+    }
 }
 
 // Fluxes
