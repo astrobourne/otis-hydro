@@ -87,12 +87,12 @@ function updatePrimitiveVariables() {
     }
 }
 
-function calculateSoundSpeed(k) {
-    return Math.sqrt(gamma * P[k] / rho[k]);
-}
-
 function getSoundSpeedFromState(state) {
     return Math.sqrt(gamma * state[3] / state[0]);
+}
+
+function calculateSoundSpeed(k) {
+    return getSoundSpeedFromState(getState(k));
 }
 
 function computeTimeStep() {
@@ -124,6 +124,10 @@ function getState(k) {
 function getEFromState(state) {
     return state[3] / (gamma - 1) + 0.5 * state[0] * (state[1] * state[1] + state[2] * state[2]);
 }   
+
+function getConservedQFromState(state) {
+    return [state[0], state[0] * state[1], state[0] * state[2], getEFromState(state)];
+}
 
 // Draw density to canvas
 const canvas = document.getElementById('sim');
@@ -186,12 +190,10 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
 // Fluxes
 
 function computeFluxes(state, dim) {
-    let v1, v2;
+    let v1;
     if (dim === 'x') {
         v1 = state[1];
-        v2 = state[2];
     } else if (dim === 'y') {
-        v2 = state[1];
         v1 = state[2];
     } else {
         throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
@@ -213,6 +215,8 @@ function computeFluxes(state, dim) {
 }
 
 function computeFluxesAtFaces(stateLeft, stateRight, dim) {
+    const conservedLeft = getConservedQFromState(stateLeft);
+    const conservedRight = getConservedQFromState(stateRight);  
     let fluxLeft = [];
     let fluxRight = [];
     let vMax = 0;
@@ -226,10 +230,10 @@ function computeFluxesAtFaces(stateLeft, stateRight, dim) {
         throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
     }
         const fluxFace = [
-        0.5 * (fluxLeft[0] + fluxRight[0]) - 0.5 * vMax * (stateRight[0] - stateLeft[0]),
-        0.5 * (fluxLeft[1] + fluxRight[1]) - 0.5 * vMax * (stateRight[1] - stateLeft[1]),
-        0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (stateRight[2] - stateLeft[2]),
-        0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (stateRight[3] - stateLeft[3])
+        0.5 * (fluxLeft[0] + fluxRight[0]) - 0.5 * vMax * (conservedRight[0] - conservedLeft[0]),
+        0.5 * (fluxLeft[1] + fluxRight[1]) - 0.5 * vMax * (conservedRight[1] - conservedLeft[1]),
+        0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (conservedRight[2] - conservedLeft[2]),
+        0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (conservedRight[3] - conservedLeft[3])
     ];
     return fluxFace;
 }
