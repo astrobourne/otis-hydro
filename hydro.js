@@ -149,7 +149,7 @@ function computeFluxes(k, dim) {
     const flux = [
         rho[k] * v1,
         rho[k] * vx[k] * v1,
-        rho[k] * vy[k] * v2,
+        rho[k] * vy[k] * v1,
         (E[k] + P[k]) * v1
     ]
     if (dim === 'x') {
