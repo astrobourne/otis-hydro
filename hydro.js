@@ -70,12 +70,16 @@ function updatePrimitiveVariables() {
     }
 }
 
+function calculateSoundSpeed(k) {
+    return Math.sqrt(gamma * P[k] / rho[k]);
+}
+
 function computeTimeStep() {
     let maxV = 0.0;
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
-            const c_s = Math.sqrt(gamma * P[k] / rho[k]);
+            const c_s = calculateSoundSpeed(k);
             const v = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]) + c_s;
             if (v > maxV) {
                 maxV = v;
@@ -118,13 +122,28 @@ function draw() {
 
 // Fluxes
 
-function computeFluxes(v1, v2) {
+function computeFluxes(k, dim) {
+    let v1, v2;
+    if (dim === 'x') {
+        v1 = vx[k];
+        v2 = vy[k];
+    } else if (dim === 'y') {
+        v1 = vy[k];
+        v2 = vx[k];
+    } else {
+        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
+    }
     const flux = [
-        rho * v1,
-        rho * v1 * v1 + P,
-        rho * v1 * v2,
-        (E + P) * v1
+        rho[k] * v1,
+        rho[k] * v1 * v1,
+        rho[k] * v1 * v2,
+        (E[k] + P[k]) * v1
     ]
+    if (dim === 'x') {
+        flux[1] += P[k];
+    } else if (dim === 'y') {
+        flux[2] += P[k];
+    }
     return flux;
 }
 
@@ -132,14 +151,12 @@ function computeFluxesAtFaces(k0, k1, dim) {
     let fluxLeft = [];
     let fluxRight = [];
     let vMax = 0;
+    fluxLeft = computeFluxes(k0, dim);
+    fluxRight = computeFluxes(k1, dim);
     if (dim === 'x') {
-        fluxLeft = computeFluxes(vx[k0], vy[k0]);
-        fluxRight = computeFluxes(vx[k1], vy[k1]);
-        vMax = Math.max(Math.abs(vx[k0]), Math.abs(vx[k1]));
+        vMax = Math.max(Math.abs(vx[k0]) + calculateSoundSpeed(k0), Math.abs(vx[k1]) + calculateSoundSpeed(k1));
     } else if (dim === 'y') {
-        fluxLeft = computeFluxes(vy[k0], vx[k0]);
-        fluxRight = computeFluxes(vy[k1], vx[k1]);
-        vMax = Math.max(Math.abs(vy[k0]), Math.abs(vy[k1]));
+        vMax = Math.max(Math.abs(vy[k0]) + calculateSoundSpeed(k0), Math.abs(vy[k1]) + calculateSoundSpeed(k1));
     } else {
         throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
     }
@@ -149,7 +166,7 @@ function computeFluxesAtFaces(k0, k1, dim) {
         0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (py[k1] - py[k0]),
         0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (E[k1] - E[k0])
     ];
-    return flux;
+    return fluxFace;
 }
 
 // Integration and animation loop
