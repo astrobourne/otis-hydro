@@ -22,14 +22,14 @@ const dE = new Float64Array(nx * ny);
 
 // initialise gradient arrays
 const drho_dx = new Float64Array(nx * ny);
-const dpx_dx = new Float64Array(nx * ny);
-const dpy_dx = new Float64Array(nx * ny);
-const dE_dx = new Float64Array(nx * ny);
+const dvx_dx = new Float64Array(nx * ny);
+const dvy_dx = new Float64Array(nx * ny);
+const dP_dx = new Float64Array(nx * ny);
 
 const drho_dy = new Float64Array(nx * ny);
-const dpx_dy = new Float64Array(nx * ny);
-const dpy_dy = new Float64Array(nx * ny);
-const dE_dy = new Float64Array(nx * ny);
+const dvx_dy = new Float64Array(nx * ny);
+const dvy_dy = new Float64Array(nx * ny);
+const dP_dy = new Float64Array(nx * ny);
 
 // initialise integration parameters
 let t = 0.0;
@@ -91,6 +91,10 @@ function calculateSoundSpeed(k) {
     return Math.sqrt(gamma * P[k] / rho[k]);
 }
 
+function getSoundSpeedFromState(state) {
+    return Math.sqrt(gamma * state[3] / state[0]);
+}
+
 function computeTimeStep() {
     let maxV = 0.0;
     for (let j = 0; j < ny; j++) {
@@ -112,6 +116,14 @@ function resetChangeArrays() {
     dpy.fill(0);
     dE.fill(0);
 }
+
+function getState(k) {
+    return [rho[k], vx[k], vy[k], P[k]];
+}
+
+function getEFromState(state) {
+    return state[3] / (gamma - 1) + 0.5 * state[0] * (state[1] * state[1] + state[2] * state[2]);
+}   
 
 // Draw density to canvas
 const canvas = document.getElementById('sim');
@@ -150,9 +162,9 @@ function computeLimitedSlope(left, center, right) {
     const deltaLeft = center - left;
     const deltaRight = right - center;
     if (deltaLeft * deltaRight <= 0) {
-        return 0; // Prevents new extrema
+        return 0;
     }
-    return (2 * deltaLeft * deltaRight) / (deltaLeft + deltaRight + 1e-10); // Avoid division by zero
+    return (2 * deltaLeft * deltaRight) / (deltaLeft + deltaRight);
 }
 
 function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
@@ -173,49 +185,51 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
 
 // Fluxes
 
-function computeFluxes(k, dim) {
+function computeFluxes(state, dim) {
     let v1, v2;
     if (dim === 'x') {
-        v1 = vx[k];
-        v2 = vy[k];
+        v1 = state[1];
+        v2 = state[2];
     } else if (dim === 'y') {
-        v1 = vy[k];
-        v2 = vx[k];
+        v2 = state[1];
+        v1 = state[2];
     } else {
         throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
     }
+
+    const E = getEFromState(state);
     const flux = [
-        rho[k] * v1,
-        rho[k] * vx[k] * v1,
-        rho[k] * vy[k] * v1,
-        (E[k] + P[k]) * v1
+        state[0] * v1,
+        state[0] * state[1] * v1,
+        state[0] * state[2] * v1,
+        (E + state[3]) * v1
     ]
     if (dim === 'x') {
-        flux[1] += P[k];
+        flux[1] += state[3];
     } else if (dim === 'y') {
-        flux[2] += P[k];
+        flux[2] += state[3];
     }
     return flux;
 }
 
-function computeFluxesAtFaces(k0, k1, dim) {
+function computeFluxesAtFaces(stateLeft, stateRight, dim) {
     let fluxLeft = [];
     let fluxRight = [];
     let vMax = 0;
-    fluxLeft = computeFluxes(k0, dim);
-    fluxRight = computeFluxes(k1, dim);
+    fluxLeft = computeFluxes(stateLeft, dim);
+    fluxRight = computeFluxes(stateRight, dim);
     if (dim === 'x') {
-        vMax = Math.max(Math.abs(vx[k0]) + calculateSoundSpeed(k0), Math.abs(vx[k1]) + calculateSoundSpeed(k1));
+        vMax = Math.max(Math.abs(stateLeft[1]) + getSoundSpeedFromState(stateLeft), Math.abs(stateRight[1]) + getSoundSpeedFromState(stateRight));
     } else if (dim === 'y') {
-        vMax = Math.max(Math.abs(vy[k0]) + calculateSoundSpeed(k0), Math.abs(vy[k1]) + calculateSoundSpeed(k1));
+        vMax = Math.max(Math.abs(stateLeft[2]) + getSoundSpeedFromState(stateLeft), Math.abs(stateRight[2]) + getSoundSpeedFromState(stateRight));
     } else {
         throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
     }
         const fluxFace = [
-        0.5 * (fluxLeft[0] + fluxRight[0]) - 0.5 * vMax * (rho[k1] - rho[k0]),
-        0.5 * (fluxLeft[1] + fluxRight[1]) - 0.5 * vMax * (px[k1] - px[k0]),
-        0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (py[k1] - py[k0]),
-        0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (E[k1] - E[k0])
+        0.5 * (fluxLeft[0] + fluxRight[0]) - 0.5 * vMax * (stateRight[0] - stateLeft[0]),
+        0.5 * (fluxLeft[1] + fluxRight[1]) - 0.5 * vMax * (stateRight[1] - stateLeft[1]),
+        0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (stateRight[2] - stateLeft[2]),
+        0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (stateRight[3] - stateLeft[3])
     ];
     return fluxFace;
 }
@@ -230,8 +244,8 @@ function integrationStep() {
             const kRight = index((i + 1) % nx, j);
             const kUp = index(i, (j + 1) % ny);
 
-            const fluxX = computeFluxesAtFaces(k, kRight, 'x');
-            const fluxY = computeFluxesAtFaces(k, kUp, 'y');
+            const fluxX = computeFluxesAtFaces(getState(k), getState(kRight), 'x');
+            const fluxY = computeFluxesAtFaces(getState(k), getState(kUp), 'y');
             
             drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
             drho[kRight] += dt / dx * fluxX[0];
