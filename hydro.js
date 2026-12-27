@@ -4,15 +4,21 @@ const ny = 128;
 const dx = 1 / nx;      // the box is 1 across
 
 // initialise primitive variable arrays
-const rho = new Float64Array(nx * ny);
 const vx = new Float64Array(nx * ny);
 const vy = new Float64Array(nx * ny);
 const P = new Float64Array(nx * ny);
 
 // initialise conserved variable arrays
+const rho = new Float64Array(nx * ny);
 const px = new Float64Array(nx * ny);
 const py = new Float64Array(nx * ny);
 const E = new Float64Array(nx * ny);
+
+// initialise change in conserved variable arrays
+const drho = new Float64Array(nx * ny);
+const dpx = new Float64Array(nx * ny);
+const dpy = new Float64Array(nx * ny);
+const dE = new Float64Array(nx * ny);
 
 // initialise integration parameters
 let t = 0.0;
@@ -89,6 +95,13 @@ function computeTimeStep() {
     dt = courant * dx / maxV;
 }
 
+function resetChangeArrays() {
+    drho.fill(0);
+    dpx.fill(0);
+    dpy.fill(0);
+    dE.fill(0);
+}
+
 // Draw density to canvas
 const canvas = document.getElementById('sim');
 canvas.width = nx;
@@ -135,8 +148,8 @@ function computeFluxes(k, dim) {
     }
     const flux = [
         rho[k] * v1,
-        rho[k] * v1 * v1,
-        rho[k] * v1 * v2,
+        rho[k] * vx[k] * v1,
+        rho[k] * vy[k] * v2,
         (E[k] + P[k]) * v1
     ]
     if (dim === 'x') {
@@ -172,17 +185,44 @@ function computeFluxesAtFaces(k0, k1, dim) {
 // Integration and animation loop
 
 function integrationStep() {
-    // Placeholder for the integration step of the simulation.
-    // This is where you would update rho, vx, vy, and P based on your numerical scheme.
-    // For now, we will just increment time.
     t += dt;
-
     for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
-            rho[k] = rho[k] * (1 + dt);
+            const kRight = index((i + 1) % nx, j);
+            const kUp = index(i, (j + 1) % ny);
+
+            const fluxX = computeFluxesAtFaces(k, kRight, 'x');
+            const fluxY = computeFluxesAtFaces(k, kUp, 'y');
+            
+            drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
+            drho[kRight] += dt / dx * fluxX[0];
+            drho[kUp] += dt / dx * fluxY[0];
+
+            dpx[k] -= dt / dx * (fluxX[1] + fluxY[1]);
+            dpx[kRight] += dt / dx * fluxX[1];
+            dpx[kUp] += dt / dx * fluxY[1];
+
+            dpy[k] -= dt / dx * (fluxX[2] + fluxY[2]);
+            dpy[kRight] += dt / dx * fluxX[2];
+            dpy[kUp] += dt / dx * fluxY[2];
+
+            dE[k] -= dt / dx * (fluxX[3] + fluxY[3]);
+            dE[kRight] += dt / dx * fluxX[3];
+            dE[kUp] += dt / dx * fluxY[3];
 		}
 	}
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            rho[k] += drho[k];
+            px[k] += dpx[k];
+            py[k] += dpy[k];
+            E[k] += dE[k];
+        }
+    }
+    updatePrimitiveVariables();
+    resetChangeArrays();
 }
 
 function animationLoop() {    
