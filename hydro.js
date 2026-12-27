@@ -116,10 +116,43 @@ function draw() {
 	ctx.putImageData(image, 0, 0);
 }
 
-// ---------- Go ----------
+// Fluxes
 
-setInitialConditions();
-computeConservedVariables();
+function computeFluxes(v1, v2) {
+    const flux = [
+        rho * v1,
+        rho * v1 * v1 + P,
+        rho * v1 * v2,
+        (E + P) * v1
+    ]
+    return flux;
+}
+
+function computeFluxesAtFaces(k0, k1, dim) {
+    let fluxLeft = [];
+    let fluxRight = [];
+    let vMax = 0;
+    if (dim === 'x') {
+        fluxLeft = computeFluxes(vx[k0], vy[k0]);
+        fluxRight = computeFluxes(vx[k1], vy[k1]);
+        vMax = Math.max(Math.abs(vx[k0]), Math.abs(vx[k1]));
+    } else if (dim === 'y') {
+        fluxLeft = computeFluxes(vy[k0], vx[k0]);
+        fluxRight = computeFluxes(vy[k1], vx[k1]);
+        vMax = Math.max(Math.abs(vy[k0]), Math.abs(vy[k1]));
+    } else {
+        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
+    }
+        const fluxFace = [
+        0.5 * (fluxLeft[0] + fluxRight[0]) - 0.5 * vMax * (rho[k1] - rho[k0]),
+        0.5 * (fluxLeft[1] + fluxRight[1]) - 0.5 * vMax * (px[k1] - px[k0]),
+        0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (py[k1] - py[k0]),
+        0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (E[k1] - E[k0])
+    ];
+    return flux;
+}
+
+// Integration and animation loop
 
 function integrationStep() {
     // Placeholder for the integration step of the simulation.
@@ -135,7 +168,7 @@ function integrationStep() {
 	}
 }
 
-function animationLoop(time) {    
+function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
         integrationStep();
         computeTimeStep();
@@ -144,7 +177,11 @@ function animationLoop(time) {
     requestAnimationFrame(animationLoop);
 }
 
+
+
 // first step
+setInitialConditions();
+computeConservedVariables();
 draw();
 computeTimeStep();
 requestAnimationFrame(animationLoop);
