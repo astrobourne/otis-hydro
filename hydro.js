@@ -9,6 +9,19 @@ const vx = new Float64Array(nx * ny);
 const vy = new Float64Array(nx * ny);
 const P = new Float64Array(nx * ny);
 
+// initialise conserved variable arrays
+const px = new Float64Array(nx * ny);
+const py = new Float64Array(nx * ny);
+const E = new Float64Array(nx * ny);
+
+// initialise integration parameters
+let t = 0.0;
+let dt = 0.001;
+const courant = 0.4;
+
+// Set physical constants
+const gamma = 5/3;
+
 // Cell index mapping function
 function index(i, j) {
 	return j * nx + i;
@@ -28,9 +41,47 @@ function setInitialConditions() {
                 rho[k] = 1.0;
                 vx[k] = -0.5;
             }
-            P[k] = 1.0;
+            P[k] = 2.5;
+            vy[k] = 0.01 * Math.sin(4 * Math.PI * x) 
 		}
 	}
+}
+
+function computeConservedVariables() {
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            px[k] = rho[k] * vx[k];
+            py[k] = rho[k] * vy[k];
+            E[k] = P[k] / (gamma - 1) + 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]);
+        }
+    }
+}
+
+function updatePrimitiveVariables() {
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            vx[k] = px[k] / rho[k];
+            vy[k] = py[k] / rho[k];
+            P[k] = (gamma - 1) * (E[k] - 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]));
+        }
+    }
+}
+
+function computeTimeStep() {
+    let maxV = 0.0;
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            const c_s = Math.sqrt(gamma * P[k] / rho[k]);
+            const v = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]) + c_s;
+            if (v > maxV) {
+                maxV = v;
+            }
+        }
+    }
+    dt = courant * dx / maxV;
 }
 
 // Draw density to canvas
@@ -47,7 +98,7 @@ function draw() {
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
-            const shade = Math.floor((rho[k] - rhoMin) / (rhoMax - rhoMin) * 255);
+            let shade = Math.floor((rho[k] - rhoMin) / (rhoMax - rhoMin) * 255);
             if (shade < 0) {
                 shade = 0;
             } else if (shade > 255) {
@@ -67,4 +118,37 @@ function draw() {
 // ---------- Go ----------
 
 setInitialConditions();
+computeConservedVariables();
+
+function integrationStep() {
+    // Placeholder for the integration step of the simulation.
+    // This is where you would update rho, vx, vy, and P based on your numerical scheme.
+    // For now, we will just increment time.
+    t += dt;
+
+    for (let j = 0; j < ny; j++) {
+		for (let i = 0; i < nx; i++) {
+			const k = index(i, j);
+            rho[k] = rho[k] * (1 + dt);
+		}
+	}
+}
+
+let lastTime = 0;
+let accumulator = 0;
+
+function animationLoop(time) {
+    const frameTime = (time - lastTime) / 1000;
+    lastTime = time;
+    accumulator += frameTime;
+    
+    while (accumulator >= dt) {
+        integrationStep();
+        accumulator -= dt;
+    }
+    draw();
+    requestAnimationFrame(animationLoop);
+}
 draw();
+requestAnimationFrame(animationLoop);
+
