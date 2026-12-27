@@ -138,17 +138,24 @@ let lastTime = 0;
 let accumulator = 0;
 
 function animationLoop(time) {
-    const frameTime = (time - lastTime) / 1000;
+    let frameTime = (time - lastTime) / 1000;
+    if (frameTime > 0.05) {
+        frameTime = 0.05;
+    }
     lastTime = time;
     accumulator += frameTime;
     
     while (accumulator >= dt) {
         integrationStep();
+        computeTimeStep();
         accumulator -= dt;
     }
     draw();
     requestAnimationFrame(animationLoop);
 }
+
+// first step
 draw();
+computeTimeStep();
 requestAnimationFrame(animationLoop);
 
