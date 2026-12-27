@@ -18,6 +18,7 @@ const E = new Float64Array(nx * ny);
 let t = 0.0;
 let dt = 0.001;
 const courant = 0.4;
+const stepsPerFrame = 5;
 
 // Set physical constants
 const gamma = 5/3;
@@ -134,21 +135,10 @@ function integrationStep() {
 	}
 }
 
-let lastTime = 0;
-let accumulator = 0;
-
-function animationLoop(time) {
-    let frameTime = (time - lastTime) / 1000;
-    if (frameTime > 0.05) {
-        frameTime = 0.05;
-    }
-    lastTime = time;
-    accumulator += frameTime;
-    
-    while (accumulator >= dt) {
+function animationLoop(time) {    
+    for (let i = 0; i < stepsPerFrame; i++) {
         integrationStep();
         computeTimeStep();
-        accumulator -= dt;
     }
     draw();
     requestAnimationFrame(animationLoop);
