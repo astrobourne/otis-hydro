@@ -1,7 +1,8 @@
 export const initialConditions = {
     kelvinHelmholtz: setupKelvinHelmholtz,
     sedovBlastWave: setupSedovBlastWave,
-    uniformBox: setupUniformBox
+    uniformBox: setupUniformBox,
+    rayleighTaylor: setupRayleighTaylor
 };
 
 // Setup initial conditions for kelvin-helmholtz instability. 
@@ -42,3 +43,17 @@ function setupUniformBox(x, y) {
 
     return [rho, vx, vy, P];
 }
+
+function setupRayleighTaylor(x, y) {
+    let rho, vx, vy, P;
+    if (y > 0.5) {
+        rho = 2.0;
+    } else {
+        rho = 1.0;
+    }
+    vx = 0.0;
+    vy = 0.0;
+    P = 1.0;
+
+    return [rho, vx, vy, P];
+}   

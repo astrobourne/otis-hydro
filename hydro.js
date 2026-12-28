@@ -5,8 +5,8 @@ import { initialConditions } from './initial_conditions.js';
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;      // the box is 1 across
-const initialCondition = 'uniformBox'; //'sedovBlastWave'; //'kelvinHelmholtz';
-const sourcesActive = true; // Set to true to activate source terms
+const initialCondition = 'kelvinHelmholtz'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
+const sourcesActive = false; // Set to true to activate source terms
 
 // initialise primitive variable arrays
 const vx = new Float64Array(nx * ny);
@@ -46,8 +46,9 @@ const stepsPerFrame = 5;
 const gamma = 5/3;
 
 // Set visualization parameters
-const rhoMin = 0.01;
-const rhoMax = 2.5;
+const rhoMin = 0.9;
+const rhoMax = 2.1;
+const colorMap = 'magma'; // Options: 'beagle', 'friendly'
 
 // Cell index mapping function
 function index(i, j) {
@@ -157,7 +158,7 @@ function draw() {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
             let shade = (rho[k] - rhoMin) / (rhoMax - rhoMin);
-            const [r, g, b] = getColour(shade, 'beagle');
+            const [r, g, b] = getColour(shade, colorMap);
             const pixel_start = 4 * index(i, ny - 1 - j);
             image.data[pixel_start + 0] = r;
             image.data[pixel_start + 1] = g;
@@ -296,14 +297,14 @@ function addSourceTerms() {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             // Add a vertical jet at bottom of the domain
-            if (j == ny / 2 - 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
+            if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
                 rho[k] = 0.1;
                 vx[k] = 0.0;
                 vy[k] = -20.0;
                 P[k] = 1.0; 
                 computeSingleConservedVariable(k);
             }
-            if (j == ny / 2 + 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
+            if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
                 rho[k] = 0.1;
                 vx[k] = 0.0;
                 vy[k] = 20.0;
