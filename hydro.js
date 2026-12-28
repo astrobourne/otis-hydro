@@ -5,7 +5,8 @@ import { initialConditions } from './initial_conditions.js';
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;      // the box is 1 across
-const initialCondition = 'sedovBlastWave'; //'kelvinHelmholtz';
+const initialCondition = 'uniformBox'; //'sedovBlastWave'; //'kelvinHelmholtz';
+const sourcesActive = true;
 
 // initialise primitive variable arrays
 const vx = new Float64Array(nx * ny);
@@ -69,24 +70,32 @@ function setInitialConditions() {
 	}
 }
 
+function computeSingleConservedVariable(k) {
+    px[k] = rho[k] * vx[k];
+    py[k] = rho[k] * vy[k];
+    E[k] = P[k] / (gamma - 1) + 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]);
+}
+
 function computeConservedVariables() {
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
-            px[k] = rho[k] * vx[k];
-            py[k] = rho[k] * vy[k];
-            E[k] = P[k] / (gamma - 1) + 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]);
+            computeSingleConservedVariable(k);
         }
     }
+}
+
+function updateSinglePrimitiveVariable(k) {
+    vx[k] = px[k] / rho[k];
+    vy[k] = py[k] / rho[k];
+    P[k] = (gamma - 1) * (E[k] - 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]));
 }
 
 function updatePrimitiveVariables() {
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
-            vx[k] = px[k] / rho[k];
-            vy[k] = py[k] / rho[k];
-            P[k] = (gamma - 1) * (E[k] - 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]));
+            updateSinglePrimitiveVariable(k);
         }
     }
 }
@@ -273,6 +282,26 @@ function getStateAtFace(k, face) {
 
 // Integration and animation loop
 
+function addSourceTerms() {
+    if (!sourcesActive) {
+        return;
+    }
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            // Add a vertical jet at bottom of the domain
+            if (j == 0 && i > nx / 2 - 5 && i < nx / 2 + 5) {
+                rho[k] = 0.1;
+                vx[k] = 0.0;
+                vy[k] = 100.0;
+                P[k] = 0.1; 
+                computeSingleConservedVariable(k);
+            }
+        }
+    }
+}
+
+
 function integrationStep() {
     computeGradients(rho, drho_dx, drho_dy);
     computeGradients(vx, dvx_dx, dvx_dy);
@@ -313,6 +342,7 @@ function integrationStep() {
             E[k] += dE[k];
         }
     }
+    addSourceTerms();
     updatePrimitiveVariables();
     t += dt;
     resetChangeArrays();
