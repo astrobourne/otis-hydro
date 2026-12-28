@@ -238,18 +238,55 @@ function computeFluxesAtFaces(stateLeft, stateRight, dim) {
     return fluxFace;
 }
 
+function getStateAtFace(k, face) {
+    let rho1, vx1, vy1, P1;
+    [rho1, vx1, vy1, P1] = getState(k);
+    const div = dvx_dx[k] + dvy_dy[k];
+    rho1 -= dt/2 * (vx1 * drho_dx[k] + vy1 * drho_dy[k] + rho1 * div);
+    vx1 -= dt/2 * (vx1 * dvx_dx[k] + vy1 * dvx_dy[k] + dP_dx[k] / rho1);
+    vy1 -= dt/2 * (vx1 * dvy_dx[k] + vy1 * dvy_dy[k] + dP_dy[k] / rho1);
+    P1 -= dt/2 * (vx1 * dP_dx[k] + vy1 * dP_dy[k] + gamma * P1 * div);
+    if (face === 'left') {
+        rho1 -= 0.5 * dx * drho_dx[k];
+        vx1 -= 0.5 * dx * dvx_dx[k];
+        vy1 -= 0.5 * dx * dvy_dx[k];
+        P1 -= 0.5 * dx * dP_dx[k];
+    } else if (face === 'right') {
+        rho1 += 0.5 * dx * drho_dx[k];
+        vx1 += 0.5 * dx * dvx_dx[k];
+        vy1 += 0.5 * dx * dvy_dx[k];
+        P1 += 0.5 * dx * dP_dx[k];
+    } else if (face === 'down') {
+        rho1 -= 0.5 * dx * drho_dy[k];
+        vx1 -= 0.5 * dx * dvx_dy[k];
+        vy1 -= 0.5 * dx * dvy_dy[k];
+        P1 -= 0.5 * dx * dP_dy[k];
+    } else if (face === 'up') {
+        rho1 += 0.5 * dx * drho_dy[k];
+        vx1 += 0.5 * dx * dvx_dy[k];
+        vy1 += 0.5 * dx * dvy_dy[k];
+        P1 += 0.5 * dx * dP_dy[k];
+    } else {
+        throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
+    }
+    return [rho1, vx1, vy1, P1];
+}
+
 // Integration and animation loop
 
 function integrationStep() {
-    t += dt;
+    computeGradients(rho, drho_dx, drho_dy);
+    computeGradients(vx, dvx_dx, dvx_dy);
+    computeGradients(vy, dvy_dx, dvy_dy);
+    computeGradients(P, dP_dx, dP_dy);
     for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
             const kRight = index((i + 1) % nx, j);
             const kUp = index(i, (j + 1) % ny);
 
-            const fluxX = computeFluxesAtFaces(getState(k), getState(kRight), 'x');
-            const fluxY = computeFluxesAtFaces(getState(k), getState(kUp), 'y');
+            const fluxX = computeFluxesAtFaces(getStateAtFace(k, 'right'), getStateAtFace(kRight, 'left'), 'x');
+            const fluxY = computeFluxesAtFaces(getStateAtFace(k, 'up'), getStateAtFace(kUp, 'down'), 'y');
             
             drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
             drho[kRight] += dt / dx * fluxX[0];
@@ -278,6 +315,7 @@ function integrationStep() {
         }
     }
     updatePrimitiveVariables();
+    t += dt;
     resetChangeArrays();
 }
 
