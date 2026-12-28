@@ -239,13 +239,15 @@ function computeFluxesAtFaces(stateLeft, stateRight, dim) {
 }
 
 function getStateAtFace(k, face) {
+    let rho0, vx0, vy0, P0;
+    [rho0, vx0, vy0, P0] = getState(k);
     let rho1, vx1, vy1, P1;
     [rho1, vx1, vy1, P1] = getState(k);
     const div = dvx_dx[k] + dvy_dy[k];
-    rho1 -= dt/2 * (vx1 * drho_dx[k] + vy1 * drho_dy[k] + rho1 * div);
-    vx1 -= dt/2 * (vx1 * dvx_dx[k] + vy1 * dvx_dy[k] + dP_dx[k] / rho1);
-    vy1 -= dt/2 * (vx1 * dvy_dx[k] + vy1 * dvy_dy[k] + dP_dy[k] / rho1);
-    P1 -= dt/2 * (vx1 * dP_dx[k] + vy1 * dP_dy[k] + gamma * P1 * div);
+    rho1 -= dt/2 * (vx0 * drho_dx[k] + vy0 * drho_dy[k] + rho0 * div);
+    vx1 -= dt/2 * (vx0 * dvx_dx[k] + vy0 * dvx_dy[k] + dP_dx[k] / rho1);
+    vy1 -= dt/2 * (vx0 * dvy_dx[k] + vy0 * dvy_dy[k] + dP_dy[k] / rho1);
+    P1 -= dt/2 * (vx0 * dP_dx[k] + vy0 * dP_dy[k] + gamma * P1 * div);
     if (face === 'left') {
         rho1 -= 0.5 * dx * drho_dx[k];
         vx1 -= 0.5 * dx * dvx_dx[k];
