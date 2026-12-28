@@ -1,6 +1,11 @@
 // Otis: The Interactive Simulator, https://github.com/astrobourne/otis-hydro
 // Copyright (c) 2026 Martin Bourne. MIT licence, see LICENSE.
 
+// inferno, magma, viridis and cividis are sampled from the matplotlib
+// colour maps (https://matplotlib.org). inferno, magma and viridis are by
+// Nathaniel Smith and Stefan van der Walt, and cividis is by Jamie Nunez,
+// Christopher Anderton and Ryan Renslow.
+
 const colourMaps = {
     beagle: [[20, 16, 14],
             [120, 66, 30],
