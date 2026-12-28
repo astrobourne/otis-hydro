@@ -1,6 +1,8 @@
+import { getColour } from './colour_maps.js';
+
 // Setup the grid resolution and cell size
-const nx = 128;
-const ny = 128;
+const nx = 256;
+const ny = 256;
 const dx = 1 / nx;      // the box is 1 across
 
 // initialise primitive variable arrays
@@ -34,11 +36,15 @@ const dP_dy = new Float64Array(nx * ny);
 // initialise integration parameters
 let t = 0.0;
 let dt = 0.001;
-const courant = 0.4;
+const courant = 0.5;
 const stepsPerFrame = 5;
 
 // Set physical constants
 const gamma = 5/3;
+
+// Set visualization parameters
+const rhoMin = 0.5;
+const rhoMax = 2.5;
 
 // Cell index mapping function
 function index(i, j) {
@@ -60,7 +66,7 @@ function setInitialConditions() {
                 vx[k] = -0.5;
             }
             P[k] = 2.5;
-            vy[k] = 0.01 * Math.sin(4 * Math.PI * x) 
+            vy[k] = 0.1 * Math.sin(4 * Math.PI * x) 
 		}
 	}
 }
@@ -137,22 +143,15 @@ const ctx = canvas.getContext('2d');
 const image = ctx.createImageData(nx, ny);
 
 function draw() {
-	const rhoMin = 0.5;
-	const rhoMax = 2.5;
-
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
-            let shade = Math.floor((rho[k] - rhoMin) / (rhoMax - rhoMin) * 255);
-            if (shade < 0) {
-                shade = 0;
-            } else if (shade > 255) {
-                shade = 255;
-            }
+            let shade = Math.floor((rho[k] - rhoMin) / (rhoMax - rhoMin));
+            const [r, g, b] = getColour(shade, 'beagle');
             const pixel_start = 4 * index(i, ny - 1 - j);
-            image.data[pixel_start + 0] = shade;
-            image.data[pixel_start + 1] = shade;
-            image.data[pixel_start + 2] = shade;
+            image.data[pixel_start + 0] = r;
+            image.data[pixel_start + 1] = g;
+            image.data[pixel_start + 2] = b;
             image.data[pixel_start + 3] = 255;
 		}
 	}
