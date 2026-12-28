@@ -1,3 +1,6 @@
+// Otis: The Interactive Simulator, https://github.com/astrobourne/otis-hydro
+// Copyright (c) 2026 Martin Bourne. MIT licence, see LICENSE.
+
 export const initialConditions = {
     kelvinHelmholtz: setupKelvinHelmholtz,
     sedovBlastWave: setupSedovBlastWave,

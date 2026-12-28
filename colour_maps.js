@@ -1,3 +1,5 @@
+// Otis: The Interactive Simulator, https://github.com/astrobourne/otis-hydro
+// Copyright (c) 2026 Martin Bourne. MIT licence, see LICENSE.
 
 const colourMaps = {
     beagle: [[20, 16, 14],
