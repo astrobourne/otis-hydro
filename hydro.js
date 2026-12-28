@@ -6,7 +6,7 @@ const nx = 256;
 const ny = 256;
 const dx = 1 / nx;      // the box is 1 across
 const initialCondition = 'uniformBox'; //'sedovBlastWave'; //'kelvinHelmholtz';
-const sourcesActive = true;
+const sourcesActive = true; // Set to true to activate source terms
 
 // initialise primitive variable arrays
 const vx = new Float64Array(nx * ny);
@@ -46,7 +46,7 @@ const stepsPerFrame = 5;
 const gamma = 5/3;
 
 // Set visualization parameters
-const rhoMin = 0.5;
+const rhoMin = 0.01;
 const rhoMax = 2.5;
 
 // Cell index mapping function
@@ -96,6 +96,9 @@ function updatePrimitiveVariables() {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             updateSinglePrimitiveVariable(k);
+            if (!(P[k] > 0 && rho[k] > 0)) {
+    throw new Error(`Bad cell at ${i}, ${j}, t = ${t}, rho = ${rho[k]}, P = ${P[k]}`);
+}
         }
     }
 }
@@ -277,6 +280,9 @@ function getStateAtFace(k, face) {
     } else {
         throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
     }
+    if (!(rho1 > 0 && P1 > 0)) {
+        return getState(k);
+    }
     return [rho1, vx1, vy1, P1];
 }
 
@@ -290,11 +296,18 @@ function addSourceTerms() {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             // Add a vertical jet at bottom of the domain
-            if (j == 0 && i > nx / 2 - 5 && i < nx / 2 + 5) {
+            if (j == ny / 2 - 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
                 rho[k] = 0.1;
                 vx[k] = 0.0;
-                vy[k] = 100.0;
-                P[k] = 0.1; 
+                vy[k] = -20.0;
+                P[k] = 1.0; 
+                computeSingleConservedVariable(k);
+            }
+            if (j == ny / 2 + 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
+                rho[k] = 0.1;
+                vx[k] = 0.0;
+                vy[k] = 20.0;
+                P[k] = 1.0; 
                 computeSingleConservedVariable(k);
             }
         }
