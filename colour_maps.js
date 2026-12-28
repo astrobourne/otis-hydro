@@ -11,6 +11,8 @@ export function getColour(fraction, map) {
     if (!colours) {
         throw new Error("Invalid colour map specified.");
     }
+    if (fraction < 0.0) fraction = 0.0;
+    if (fraction > 1.0) fraction = 1.0;
     const index = fraction * (colours.length - 1);
     const lowerIndex = Math.floor(index);
     const upperIndex = Math.ceil(index);

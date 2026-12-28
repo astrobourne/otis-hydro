@@ -1,0 +1,44 @@
+export const initialConditions = {
+    kelvinHelmholtz: setupKelvinHelmholtz,
+    sedovBlastWave: setupSedovBlastWave,
+    uniformBox: setupUniformBox
+};
+
+// Setup initial conditions for kelvin-helmholtz instability. 
+function setupKelvinHelmholtz(x, y) {
+let rho, vx, vy, P;
+    if (y > 0.25 && y < 0.75) {
+        rho = 2.0;
+        vx = 0.5;
+    } else {
+        rho = 1.0;
+        vx = -0.5;
+    }
+    P = 2.5;
+    vy = 0.1 * Math.sin(4 * Math.PI * x) 
+    return [rho, vx, vy, P];
+}
+
+function setupSedovBlastWave(x, y) {
+    let rho = 1.0;
+    let vx = 0.0;
+    let vy = 0.0;
+    let P = 1e-5;
+
+    // Set up a high-pressure region in the center of the domain
+    const r = Math.sqrt((x - 0.5) ** 2 + (y - 0.5) ** 2);
+    if (r < 0.05) {
+        P = 1000.0;
+    }
+
+    return [rho, vx, vy, P];
+}
+
+function setupUniformBox(x, y) {
+    let rho = 1.0;
+    let vx = 0.0;
+    let vy = 0.0;
+    let P = 1.0;
+
+    return [rho, vx, vy, P];
+}

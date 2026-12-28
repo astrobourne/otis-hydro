@@ -1,9 +1,11 @@
 import { getColour } from './colour_maps.js';
+import { initialConditions } from './initial_conditions.js';
 
 // Setup the grid resolution and cell size
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;      // the box is 1 across
+const initialCondition = 'sedovBlastWave'; //'kelvinHelmholtz';
 
 // initialise primitive variable arrays
 const vx = new Float64Array(nx * ny);
@@ -53,20 +55,16 @@ function index(i, j) {
 
 // Setup initial conditions for kelvin-helmholtz instability. 
 function setInitialConditions() {
+    const setupFunction = initialConditions[initialCondition];
+    if (!setupFunction) {
+        throw new Error("Invalid initial condition specified.");
+    }
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
 			const x = (i + 0.5) * dx;
 			const y = (j + 0.5) * dx;
-            if (y > 0.25 && y < 0.75) {
-                rho[k] = 2.0;
-                vx[k] = 0.5;
-            } else {
-                rho[k] = 1.0;
-                vx[k] = -0.5;
-            }
-            P[k] = 2.5;
-            vy[k] = 0.1 * Math.sin(4 * Math.PI * x) 
+          [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
 		}
 	}
 }
@@ -146,7 +144,7 @@ function draw() {
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
-            let shade = Math.floor((rho[k] - rhoMin) / (rhoMax - rhoMin));
+            let shade = (rho[k] - rhoMin) / (rhoMax - rhoMin);
             const [r, g, b] = getColour(shade, 'beagle');
             const pixel_start = 4 * index(i, ny - 1 - j);
             image.data[pixel_start + 0] = r;
