@@ -75,7 +75,7 @@ function setupRayleighTaylor(x, y) {
         rho = 0.5;
     }
     vx = 0.0;
-    vy = 0.01 * (Math.random() - 0.5);
+    vy = 0.05 * (1 + Math.cos(4 * Math.PI * x)) * (1 + Math.cos(2 * Math.PI * (y - 0.5)));
     P = 2.5 + g * rho * (y - 0.5);
     if (P < 0) {
         throw new Error(`Pressure is negative at (x=${x}, y=${y}). Check the gravity value.`);

@@ -12,9 +12,9 @@ import { initialiseGravity } from './gravity.js';
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;
-const initialCondition = 'uniformBox'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
-const sourcesActive = true; // Set to true to activate source terms
-const uniformGravity = 0; // Set to a non-zero value to activate uniform gravity in the negative y-direction
+const initialCondition = 'rayleighTaylor'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
+const sourcesActive = false; // Set to true to activate source terms
+const uniformGravity = -2; // Set to a non-zero value to activate uniform gravity in the negative y-direction
 const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
 const boundaryX = 'periodic'; // Options: 'periodic', 'reflective'
 const boundaryY = 'reflective'; // Options: 'periodic', 'reflective'
@@ -23,7 +23,7 @@ const boundaryY = 'reflective'; // Options: 'periodic', 'reflective'
 let t = 0.0;
 let dt = 0.001;
 const courant = 0.5;
-const stepsPerFrame = 1;
+const stepsPerFrame = 5;
 
 // Set physical constants
 const gamma = 5/3;
@@ -108,10 +108,22 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
-            const kLeft = index((i - 1 + nx) % nx, j);
-            const kRight = index((i + 1) % nx, j);
+            let kLeft = 0;
+            let kRight = 0;
             let kDown = 0;
             let kUp = 0;
+
+            if (boundaryX === 'reflective' && i === 0) {
+                kLeft = k;
+            } else {
+                kLeft = index((i - 1 + nx) % nx, j);
+            }
+            if (boundaryX === 'reflective' && i === nx - 1) {
+                kRight = k;
+            } else {
+                kRight = index((i + 1) % nx, j);
+            }
+
             if (boundaryY === 'reflective' && j === 0) {
                 kDown = k;      
             } else {
@@ -238,7 +250,13 @@ function integrationStep() {
             const kUp = index(i, (j + 1) % ny);
 
             getStateAtFace(k, 'right', stateAtFaceArrayRight);
-            getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
+
+            if (boundaryX === 'reflective' && i === nx - 1)     {
+                reflectBoundary(stateAtFaceArrayRight, 'x', stateAtFaceArrayLeft);
+            } else {
+                getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
+            }
+
             getStateAtFace(k, 'up', stateAtFaceArrayUp);
 
             if (boundaryY === 'reflective' && j === ny - 1) {
@@ -255,10 +273,14 @@ function integrationStep() {
             dpy[k] -= dt / dx * (fluxX[2] + fluxY[2]);
             dE[k] -= dt / dx * (fluxX[3] + fluxY[3]);
             
-            drho[kRight] += dt / dx * fluxX[0];
-            dpx[kRight] += dt / dx * fluxX[1];
-            dpy[kRight] += dt / dx * fluxX[2];
-            dE[kRight] += dt / dx * fluxX[3];
+            if (boundaryX === 'reflective' && i === nx - 1) {
+                // For reflective boundary, we don't update the right ghost cell
+            } else {
+                drho[kRight] += dt / dx * fluxX[0];
+                dpx[kRight] += dt / dx * fluxX[1];
+                dpy[kRight] += dt / dx * fluxX[2];
+                dE[kRight] += dt / dx * fluxX[3];
+            }
             
             if (boundaryY === 'reflective' && j === ny - 1) {
                 // For reflective boundary, we don't update the top ghost cell
@@ -281,6 +303,19 @@ function integrationStep() {
             dpx[k] += dt / dx * fluxY[1];
             dpy[k] += dt / dx * fluxY[2];
             dE[k] += dt / dx * fluxY[3];
+        }
+    }
+    if (boundaryX === 'reflective') {
+        for (let j = 0; j < ny; j++) {
+            const k = index(0, j);
+            getStateAtFace(k, 'left', stateAtFaceArrayLeft);
+            reflectBoundary(stateAtFaceArrayLeft, 'x', stateAtFaceArrayRight); // Reflective boundary: invert vx for left boundary
+            computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
+            
+            drho[k] += dt / dx * fluxX[0];
+            dpx[k] += dt / dx * fluxX[1];
+            dpy[k] += dt / dx * fluxX[2];
+            dE[k] += dt / dx * fluxX[3];
         }
     }
     for (let j = 0; j < ny; j++) {
