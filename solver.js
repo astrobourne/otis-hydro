@@ -55,6 +55,57 @@ export function initialiseSolver(helperFunctions, solver) {
             return fluxFace;
         }
         return { computeFluxesAtFaces };
+    } else if (solver === 'hllc') {
+        function getContactState(rho, vx, vy, P, E, waveSpeed, waveSpeedContact) {
+            const rhoContact = rho * (waveSpeed - vx) / (waveSpeed - waveSpeedContact);
+            return [
+                rhoContact,
+                rhoContact * waveSpeedContact,
+                rhoContact * vy,
+                rhoContact * (E / rho + (waveSpeedContact - vx) * (waveSpeedContact + P / (rho * (waveSpeed - vx))))
+            ]
+        }
+
+        function computeFluxesAtFaces(stateLeft, stateRight, dim) {
+            const conservedLeft = getConservedQFromState(stateLeft);
+            const conservedRight = getConservedQFromState(stateRight);  
+            let fluxLeft = [];
+            let fluxRight = [];
+            let waveSpeedLeft = 0;
+            let waveSpeedRight = 0;
+            let waveSpeedContact = 0;
+            fluxLeft = computeFluxes(stateLeft, dim);
+            fluxRight = computeFluxes(stateRight, dim);
+            if (dim === 'x') {
+                waveSpeedLeft = Math.min(stateLeft[1] - getSoundSpeedFromState(stateLeft), stateRight[1] - getSoundSpeedFromState(stateRight));
+                waveSpeedRight = Math.max(stateLeft[1] + getSoundSpeedFromState(stateLeft), stateRight[1] + getSoundSpeedFromState(stateRight));
+                waveSpeedContact = (stateRight[3] - stateLeft[3] + stateLeft[1] * stateLeft[0] - stateRight[1] * stateRight[0]) / (stateLeft[0] - stateRight[0]);
+            } else if (dim === 'y') {
+                waveSpeedLeft = Math.min(stateLeft[2] - getSoundSpeedFromState(stateLeft), stateRight[2] - getSoundSpeedFromState(stateRight));
+                waveSpeedRight = Math.max(stateLeft[2] + getSoundSpeedFromState(stateLeft), stateRight[2] + getSoundSpeedFromState(stateRight));
+                waveSpeedContact = (stateRight[3] - stateLeft[3] + stateLeft[2] * stateLeft[0] - stateRight[2] * stateRight[0]) / (stateLeft[0] - stateRight[0]);
+            } else {
+                throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
+            }
+            if (waveSpeedLeft >= 0) {
+                return fluxLeft;
+            } else if (waveSpeedContact >= 0) {
+                const contactState = getContactState(stateLeft[0], stateLeft[1], stateLeft[2], stateLeft[3], getEFromState(stateLeft), waveSpeedLeft, waveSpeedContact);
+                return [fluxLeft[0] + waveSpeedLeft * (contactState[0] - conservedLeft[0]),
+                        fluxLeft[1] + waveSpeedLeft * (contactState[1] - conservedLeft[1]),
+                        fluxLeft[2] + waveSpeedLeft * (contactState[2] - conservedLeft[2]),
+                        fluxLeft[3] + waveSpeedLeft * (contactState[3] - conservedLeft[3])];
+            } else if (waveSpeedRight > 0) {
+                const contactState = getContactState(stateRight[0], stateRight[1], stateRight[2], stateRight[3], getEFromState(stateRight), waveSpeedRight, waveSpeedContact);
+                return [fluxRight[0] + waveSpeedRight * (contactState[0] - conservedRight[0]),
+                        fluxRight[1] + waveSpeedRight * (contactState[1] - conservedRight[1]),
+                        fluxRight[2] + waveSpeedRight * (contactState[2] - conservedRight[2]),
+                        fluxRight[3] + waveSpeedRight * (contactState[3] - conservedRight[3])];
+            } else {
+                return fluxRight;
+            }
+        }
+        return { computeFluxesAtFaces };
     } else {
         throw new Error("Invalid solver specified. Use 'rusanov'.");
     }

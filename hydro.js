@@ -12,7 +12,7 @@ const ny = 256;
 const dx = 1 / nx;
 const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
 const sourcesActive = false; // Set to true to activate source terms
-const solver = 'rusanov'; // Options: 'rusanov', 'hlle', 'hllc'
+const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
 
 // initialise integration parameters
 let t = 0.0;
