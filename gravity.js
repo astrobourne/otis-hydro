@@ -11,7 +11,7 @@ export function initialiseGravity(g, nx, ny) {
                 const k = j * nx + i;
                 const pyOld = py[k];
                 py[k] += g * rho[k] * dt;
-                E[k] += 0.5 * g * rho[k] * (py[k] + pyOld) * dt;
+                E[k] += 0.5 * g * (py[k] + pyOld) * dt;
             }
         }
     }

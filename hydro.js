@@ -127,7 +127,7 @@ function calculateHalfStepUpdates(dt) {
             const div = dvx_dx[k] + dvy_dy[k];
             rho_half[k] = rho[k] - dt/2 * (vx[k] * drho_dx[k] + vy[k] * drho_dy[k] + rho[k] * div);
             vx_half[k] = vx[k] - dt/2 * (vx[k] * dvx_dx[k] + vy[k] * dvx_dy[k] + dP_dx[k] / rho[k]);
-            vy_half[k] = vy[k] - dt/2 * (vx[k] * dvy_dx[k] + vy[k] * dvy_dy[k] + dP_dy[k] / rho[k]);
+            vy_half[k] = vy[k] - dt/2 * (vx[k] * dvy_dx[k] + vy[k] * dvy_dy[k] + dP_dy[k] / rho[k] - uniformGravity);
             P_half[k] = P[k] - dt/2 * (vx[k] * dP_dx[k] + vy[k] * dP_dy[k] + gamma * P[k] * div);
         }
     }
