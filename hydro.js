@@ -5,13 +5,14 @@ import { getColour } from './colour_maps.js';
 import { initialiseGrid, gridVariables } from './grid_variables.js';
 import { setInitialConditions } from './initial_conditions.js';
 import { initialiseHelperFunctions, helperFunctions } from './state.js';
-
+import { initialiseSolver } from './solver.js';
 // Setup the grid resolution and cell size
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;
 const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
 const sourcesActive = false; // Set to true to activate source terms
+const solver = 'rusanov'; // Options: 'rusanov', 'hlle', 'hllc'
 
 // initialise integration parameters
 let t = 0.0;
@@ -29,6 +30,7 @@ const colorMap = 'magma'; // Options: 'beagle', 'friendly'
 
 initialiseGrid(nx, ny);
 initialiseHelperFunctions(nx, ny, gridVariables, gamma);
+const  { computeFluxesAtFaces } = initialiseSolver(helperFunctions, solver);
 
 const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy } = gridVariables;
 const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
@@ -96,56 +98,6 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
             dQuantity_dy[k] = computeLimitedSlope(quantity[kDown], quantity[k], quantity[kUp]) / dx;
         }
     }
-}
-
-// Fluxes
-function computeFluxes(state, dim) {
-    let v1;
-    if (dim === 'x') {
-        v1 = state[1];
-    } else if (dim === 'y') {
-        v1 = state[2];
-    } else {
-        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
-    }
-
-    const E = getEFromState(state);
-    const flux = [
-        state[0] * v1,
-        state[0] * state[1] * v1,
-        state[0] * state[2] * v1,
-        (E + state[3]) * v1
-    ]
-    if (dim === 'x') {
-        flux[1] += state[3];
-    } else if (dim === 'y') {
-        flux[2] += state[3];
-    }
-    return flux;
-}
-
-function computeFluxesAtFaces(stateLeft, stateRight, dim) {
-    const conservedLeft = getConservedQFromState(stateLeft);
-    const conservedRight = getConservedQFromState(stateRight);  
-    let fluxLeft = [];
-    let fluxRight = [];
-    let vMax = 0;
-    fluxLeft = computeFluxes(stateLeft, dim);
-    fluxRight = computeFluxes(stateRight, dim);
-    if (dim === 'x') {
-        vMax = Math.max(Math.abs(stateLeft[1]) + getSoundSpeedFromState(stateLeft), Math.abs(stateRight[1]) + getSoundSpeedFromState(stateRight));
-    } else if (dim === 'y') {
-        vMax = Math.max(Math.abs(stateLeft[2]) + getSoundSpeedFromState(stateLeft), Math.abs(stateRight[2]) + getSoundSpeedFromState(stateRight));
-    } else {
-        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
-    }
-        const fluxFace = [
-        0.5 * (fluxLeft[0] + fluxRight[0]) - 0.5 * vMax * (conservedRight[0] - conservedLeft[0]),
-        0.5 * (fluxLeft[1] + fluxRight[1]) - 0.5 * vMax * (conservedRight[1] - conservedLeft[1]),
-        0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (conservedRight[2] - conservedLeft[2]),
-        0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (conservedRight[3] - conservedLeft[3])
-    ];
-    return fluxFace;
 }
 
 function getStateAtFace(k, face) {
