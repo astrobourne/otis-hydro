@@ -56,14 +56,26 @@ export function initialiseSolver(helperFunctions, solver) {
         }
         return { computeFluxesAtFaces };
     } else if (solver === 'hllc') {
-        function getContactState(rho, vx, vy, P, E, waveSpeed, waveSpeedContact) {
-            const rhoContact = rho * (waveSpeed - vx) / (waveSpeed - waveSpeedContact);
-            return [
-                rhoContact,
-                rhoContact * waveSpeedContact,
-                rhoContact * vy,
-                rhoContact * (E / rho + (waveSpeedContact - vx) * (waveSpeedContact + P / (rho * (waveSpeed - vx))))
-            ]
+        function getContactState(rho, vx, vy, P, E, waveSpeed, waveSpeedContact, dim) {
+            if (dim === 'x') {
+                const rhoContact = rho * (waveSpeed - vx) / (waveSpeed - waveSpeedContact);
+                return [
+                    rhoContact,
+                    rhoContact * waveSpeedContact,
+                    rhoContact * vy,
+                    rhoContact * (E / rho + (waveSpeedContact - vx) * (waveSpeedContact + P / (rho * (waveSpeed - vx))))
+                ]
+            } else if (dim === 'y') {
+                const rhoContact = rho * (waveSpeed - vy) / (waveSpeed - waveSpeedContact);
+                return [
+                    rhoContact,
+                    rhoContact * vx,
+                    rhoContact * waveSpeedContact,
+                    rhoContact * (E / rho + (waveSpeedContact - vy) * (waveSpeedContact + P / (rho * (waveSpeed - vy))))
+                ]
+            } else {
+                throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
+            }
         }
 
         function computeFluxesAtFaces(stateLeft, stateRight, dim) {
@@ -79,24 +91,24 @@ export function initialiseSolver(helperFunctions, solver) {
             if (dim === 'x') {
                 waveSpeedLeft = Math.min(stateLeft[1] - getSoundSpeedFromState(stateLeft), stateRight[1] - getSoundSpeedFromState(stateRight));
                 waveSpeedRight = Math.max(stateLeft[1] + getSoundSpeedFromState(stateLeft), stateRight[1] + getSoundSpeedFromState(stateRight));
-                waveSpeedContact = (stateRight[3] - stateLeft[3] + stateLeft[1] * stateLeft[0] - stateRight[1] * stateRight[0]) / (stateLeft[0] - stateRight[0]);
+                waveSpeedContact = (stateRight[3] - stateLeft[3] + stateLeft[1] * (waveSpeedLeft - stateLeft[1]) * stateLeft[0] - stateRight[1] * (waveSpeedRight - stateRight[1]) * stateRight[0]) / (stateLeft[0] * (waveSpeedLeft - stateLeft[1]) - stateRight[0] * (waveSpeedRight - stateRight[1]));
             } else if (dim === 'y') {
                 waveSpeedLeft = Math.min(stateLeft[2] - getSoundSpeedFromState(stateLeft), stateRight[2] - getSoundSpeedFromState(stateRight));
                 waveSpeedRight = Math.max(stateLeft[2] + getSoundSpeedFromState(stateLeft), stateRight[2] + getSoundSpeedFromState(stateRight));
-                waveSpeedContact = (stateRight[3] - stateLeft[3] + stateLeft[2] * stateLeft[0] - stateRight[2] * stateRight[0]) / (stateLeft[0] - stateRight[0]);
+                waveSpeedContact = (stateRight[3] - stateLeft[3] + stateLeft[2] * (waveSpeedLeft - stateLeft[2]) * stateLeft[0] - stateRight[2] * (waveSpeedRight - stateRight[2]) * stateRight[0]) / (stateLeft[0] * (waveSpeedLeft - stateLeft[2]) - stateRight[0] * (waveSpeedRight - stateRight[2]));
             } else {
                 throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
             }
             if (waveSpeedLeft >= 0) {
                 return fluxLeft;
             } else if (waveSpeedContact >= 0) {
-                const contactState = getContactState(stateLeft[0], stateLeft[1], stateLeft[2], stateLeft[3], getEFromState(stateLeft), waveSpeedLeft, waveSpeedContact);
+                const contactState = getContactState(stateLeft[0], stateLeft[1], stateLeft[2], stateLeft[3], getEFromState(stateLeft), waveSpeedLeft, waveSpeedContact, dim);
                 return [fluxLeft[0] + waveSpeedLeft * (contactState[0] - conservedLeft[0]),
                         fluxLeft[1] + waveSpeedLeft * (contactState[1] - conservedLeft[1]),
                         fluxLeft[2] + waveSpeedLeft * (contactState[2] - conservedLeft[2]),
                         fluxLeft[3] + waveSpeedLeft * (contactState[3] - conservedLeft[3])];
             } else if (waveSpeedRight > 0) {
-                const contactState = getContactState(stateRight[0], stateRight[1], stateRight[2], stateRight[3], getEFromState(stateRight), waveSpeedRight, waveSpeedContact);
+                const contactState = getContactState(stateRight[0], stateRight[1], stateRight[2], stateRight[3], getEFromState(stateRight), waveSpeedRight, waveSpeedContact, dim);
                 return [fluxRight[0] + waveSpeedRight * (contactState[0] - conservedRight[0]),
                         fluxRight[1] + waveSpeedRight * (contactState[1] - conservedRight[1]),
                         fluxRight[2] + waveSpeedRight * (contactState[2] - conservedRight[2]),
