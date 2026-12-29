@@ -7,8 +7,8 @@ import { setInitialConditions } from './initial_conditions.js';
 import { initialiseHelperFunctions, helperFunctions } from './state.js';
 import { initialiseSolver } from './solver.js';
 // Setup the grid resolution and cell size
-const nx = 256;
-const ny = 256;
+const nx = 192;
+const ny = 192;
 const dx = 1 / nx;
 const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
 const sourcesActive = false; // Set to true to activate source terms
@@ -18,7 +18,7 @@ const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
 let t = 0.0;
 let dt = 0.001;
 const courant = 0.5;
-const stepsPerFrame = 5;
+const stepsPerFrame = 1;
 
 // Set physical constants
 const gamma = 5/3;
@@ -32,7 +32,7 @@ initialiseGrid(nx, ny);
 initialiseHelperFunctions(nx, ny, gridVariables, gamma);
 const  { computeFluxesAtFaces } = initialiseSolver(helperFunctions, solver);
 
-const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy } = gridVariables;
+const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half } = gridVariables;
 const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
 
 function computeTimeStep() {
@@ -100,43 +100,55 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
     }
 }
 
+function calculateHalfStepUpdates(k, dt) {
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            const div = dvx_dx[k] + dvy_dy[k];
+            rho_half[k] = rho[k] - dt/2 * (vx[k] * drho_dx[k] + vy[k] * drho_dy[k] + rho[k] * div);
+            vx_half[k] = vx[k] - dt/2 * (vx[k] * dvx_dx[k] + vy[k] * dvx_dy[k] + dP_dx[k] / rho[k]);
+            vy_half[k] = vy[k] - dt/2 * (vx[k] * dvy_dx[k] + vy[k] * dvy_dy[k] + dP_dy[k] / rho[k]);
+            P_half[k] = P[k] - dt/2 * (vx[k] * dP_dx[k] + vy[k] * dP_dy[k] + gamma * P[k] * div);
+        }
+    }
+}
+
 function getStateAtFace(k, face) {
-    let rho0, vx0, vy0, P0;
-    [rho0, vx0, vy0, P0] = getState(k);
-    let rho1, vx1, vy1, P1;
-    [rho1, vx1, vy1, P1] = getState(k);
-    const div = dvx_dx[k] + dvy_dy[k];
-    rho1 -= dt/2 * (vx0 * drho_dx[k] + vy0 * drho_dy[k] + rho0 * div);
-    vx1 -= dt/2 * (vx0 * dvx_dx[k] + vy0 * dvx_dy[k] + dP_dx[k] / rho0);
-    vy1 -= dt/2 * (vx0 * dvy_dx[k] + vy0 * dvy_dy[k] + dP_dy[k] / rho0);
-    P1 -= dt/2 * (vx0 * dP_dx[k] + vy0 * dP_dy[k] + gamma * P1 * div);
     if (face === 'left') {
-        rho1 -= 0.5 * dx * drho_dx[k];
-        vx1 -= 0.5 * dx * dvx_dx[k];
-        vy1 -= 0.5 * dx * dvy_dx[k];
-        P1 -= 0.5 * dx * dP_dx[k];
+        return [
+            rho_half[k] - 0.5 * dx * drho_dx[k],
+            vx_half[k] - 0.5 * dx * dvx_dx[k],
+            vy_half[k] - 0.5 * dx * dvy_dx[k],
+            P_half[k] - 0.5 * dx * dP_dx[k]
+        ]
     } else if (face === 'right') {
-        rho1 += 0.5 * dx * drho_dx[k];
-        vx1 += 0.5 * dx * dvx_dx[k];
-        vy1 += 0.5 * dx * dvy_dx[k];
-        P1 += 0.5 * dx * dP_dx[k];
+        return [
+            rho_half[k] + 0.5 * dx * drho_dx[k],
+            vx_half[k] + 0.5 * dx * dvx_dx[k],
+            vy_half[k] + 0.5 * dx * dvy_dx[k],
+            P_half[k] + 0.5 * dx * dP_dx[k]
+        ]
     } else if (face === 'down') {
-        rho1 -= 0.5 * dx * drho_dy[k];
-        vx1 -= 0.5 * dx * dvx_dy[k];
-        vy1 -= 0.5 * dx * dvy_dy[k];
-        P1 -= 0.5 * dx * dP_dy[k];
+        return [
+            rho_half[k] - 0.5 * dx * drho_dy[k],
+            vx_half[k] - 0.5 * dx * dvx_dy[k],
+            vy_half[k] - 0.5 * dx * dvy_dy[k],
+            P_half[k] - 0.5 * dx * dP_dy[k]
+        ]
     } else if (face === 'up') {
-        rho1 += 0.5 * dx * drho_dy[k];
-        vx1 += 0.5 * dx * dvx_dy[k];
-        vy1 += 0.5 * dx * dvy_dy[k];
-        P1 += 0.5 * dx * dP_dy[k];
+        return [
+            rho_half[k] + 0.5 * dx * drho_dy[k],
+            vx_half[k] + 0.5 * dx * dvx_dy[k],
+            vy_half[k] + 0.5 * dx * dvy_dy[k],
+            P_half[k] + 0.5 * dx * dP_dy[k]
+        ]
     } else {
         throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
     }
-    if (!(rho1 > 0 && P1 > 0)) {
-        return getState(k);
-    }
-    return [rho1, vx1, vy1, P1];
+    // if (!(rho1 > 0 && P1 > 0)) {
+    //     return getState(k);
+    // }
+    // return [rho1, vx1, vy1, P1];
 }
 
 // Integration and animation loop
@@ -171,6 +183,7 @@ function integrationStep() {
     computeGradients(vx, dvx_dx, dvx_dy);
     computeGradients(vy, dvy_dx, dvy_dy);
     computeGradients(P, dP_dx, dP_dy);
+    calculateHalfStepUpdates(index(0, 0), dt);
     for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
@@ -214,8 +227,12 @@ function integrationStep() {
 
 function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
+        const startTime = performance.now();
         integrationStep();
         computeTimeStep();
+        const endTime = performance.now();
+        const elapsedTime = endTime - startTime;
+        console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
     }
     draw();
     requestAnimationFrame(animationLoop);
