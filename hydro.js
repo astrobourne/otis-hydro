@@ -6,12 +6,14 @@ import { initialiseGrid, gridVariables } from './grid_variables.js';
 import { setInitialConditions } from './initial_conditions.js';
 import { initialiseHelperFunctions, helperFunctions } from './state.js';
 import { initialiseSolver } from './solver.js';
+import { initialiseGravity } from './gravity.js';
 // Setup the grid resolution and cell size
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;
 const initialCondition = 'uniformBox'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
 const sourcesActive = true; // Set to true to activate source terms
+const uniformGravity = 0; // Set to a non-zero value to activate uniform gravity in the negative y-direction
 const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
 
 // initialise integration parameters
@@ -35,6 +37,8 @@ const  { computeFluxesAtFaces } = initialiseSolver(helperFunctions, solver);
 
 const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half } = gridVariables;
 const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
+
+const applyGravty = initialiseGravity(uniformGravity, nx, ny);
 
 function computeTimeStep() {
     let maxV = 0.0;
@@ -174,14 +178,14 @@ function addSourceTerms() {
             const k = index(i, j);
             // Add a vertical jet at bottom of the domain
             if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
-                rho[k] = 0.1;
+                rho[k] = 0.05;
                 vx[k] = 0.0;
                 vy[k] = -20.0;
                 P[k] = 1.0; 
                 computeSingleConservedVariable(k);
             }
             if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
-                rho[k] = 0.1;
+                rho[k] = 0.05;
                 vx[k] = 0.0;
                 vy[k] = 20.0;
                 P[k] = 1.0; 
@@ -241,6 +245,7 @@ function integrationStep() {
         }
     }
     addSourceTerms();
+    applyGravty(dt);
     updatePrimitiveVariables(t);
     t += dt;
     resetChangeArrays();
@@ -260,7 +265,7 @@ function animationLoop() {
 }
 
 // first step
-setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index);
+setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, uniformGravity);
 computeConservedVariables();
 draw();
 computeTimeStep();

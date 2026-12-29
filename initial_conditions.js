@@ -8,8 +8,11 @@ const initialConditions = {
     rayleighTaylor: setupRayleighTaylor
 };
 
+let g = 0.0; // Default value for uniform gravity
+
 // Setup initial conditions. 
-export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index) {
+export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, gravity) {
+    g = gravity; // Update the uniform gravity value
     const setupFunction = initialConditions[initialCondition];
     if (!setupFunction) {
         throw new Error("Invalid initial condition specified.");
@@ -69,11 +72,14 @@ function setupRayleighTaylor(x, y) {
     if (y > 0.5) {
         rho = 2.0;
     } else {
-        rho = 1.0;
+        rho = 0.5;
     }
     vx = 0.0;
-    vy = 0.0;
-    P = 1.0;
+    vy = 0.01 * (Math.random() - 0.5);
+    P = 2.5 + g * rho * (1.0 - y);
+    if (P < 0) {
+        throw new Error(`Pressure is negative at (x=${x}, y=${y}). Check the gravity value.`);
+    }
 
     return [rho, vx, vy, P];
 }   
