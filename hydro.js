@@ -110,8 +110,18 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
             const k = index(i, j);
             const kLeft = index((i - 1 + nx) % nx, j);
             const kRight = index((i + 1) % nx, j);
-            const kDown = index(i, (j - 1 + ny) % ny);
-            const kUp = index(i, (j + 1) % ny);
+            let kDown = 0;
+            let kUp = 0;
+            if (boundaryY === 'reflective' && j === 0) {
+                kDown = k;      
+            } else {
+                kDown = index(i, (j - 1 + ny) % ny);
+            }
+            if (boundaryY === 'reflective' && j === ny - 1) {
+                kUp = k;
+            } else {
+                kUp = index(i, (j + 1) % ny);
+            }
 
             // Compute the gradients
             dQuantity_dx[k] = computeLimitedSlope(quantity[kLeft], quantity[k], quantity[kRight]) / dx;
@@ -201,6 +211,20 @@ function addSourceTerms() {
 const fluxX = new Float64Array(4);
 const fluxY = new Float64Array(4);
 
+function reflectBoundary(stateIn, dim, stateOut) {
+    stateOut[0] = stateIn[0]; // rho remains the same
+    stateOut[3] = stateIn[3]; // P remains the same
+    if (dim === 'x') {
+        stateOut[1] = -stateIn[1]; // vx is inverted
+        stateOut[2] = stateIn[2];  // vy remains the same
+    } else if (dim === 'y') {
+        stateOut[1] = stateIn[1];  // vx remains the same
+        stateOut[2] = -stateIn[2]; // vy is inverted
+    } else {
+        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
+    }
+}
+
 function integrationStep() {
     computeGradients(rho, drho_dx, drho_dy);
     computeGradients(vx, dvx_dx, dvx_dy);
@@ -216,43 +240,47 @@ function integrationStep() {
             getStateAtFace(k, 'right', stateAtFaceArrayRight);
             getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
             getStateAtFace(k, 'up', stateAtFaceArrayUp);
-            getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
 
-            if (boundaryY == 'reflective' && j == ny - 1) {
-                stateAtFaceArrayDown[2] = -stateAtFaceArrayDown[2]; // Reflective boundary: invert vy for top boundary
+            if (boundaryY === 'reflective' && j === ny - 1) {
+                reflectBoundary(stateAtFaceArrayUp, 'y', stateAtFaceArrayDown);
+            } else {
+                getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
             }
-        
+
             computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
             computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
 
             drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
-            drho[kRight] += dt / dx * fluxX[0];
-            drho[kUp] += dt / dx * fluxY[0];
-
             dpx[k] -= dt / dx * (fluxX[1] + fluxY[1]);
-            dpx[kRight] += dt / dx * fluxX[1];
-            dpx[kUp] += dt / dx * fluxY[1];
-
             dpy[k] -= dt / dx * (fluxX[2] + fluxY[2]);
-            dpy[kRight] += dt / dx * fluxX[2];
-            dpy[kUp] += dt / dx * fluxY[2];
-
             dE[k] -= dt / dx * (fluxX[3] + fluxY[3]);
+            
+            drho[kRight] += dt / dx * fluxX[0];
+            dpx[kRight] += dt / dx * fluxX[1];
+            dpy[kRight] += dt / dx * fluxX[2];
             dE[kRight] += dt / dx * fluxX[3];
-            dE[kUp] += dt / dx * fluxY[3];
+            
+            if (boundaryY === 'reflective' && j === ny - 1) {
+                // For reflective boundary, we don't update the top ghost cell
+            } else {
+                drho[kUp] += dt / dx * fluxY[0];
+                dpx[kUp] += dt / dx * fluxY[1];
+                dpy[kUp] += dt / dx * fluxY[2];
+                dE[kUp] += dt / dx * fluxY[3];
+            }
 		}
 	}
     if (boundaryY === 'reflective') {
         for (let i = 0; i < nx; i++) {
             const k = index(i, 0);
             getStateAtFace(k, 'down', stateAtFaceArrayDown);
-            stateAtFaceArrayDown[2] = -stateAtFaceArrayDown[2]; // Reflective boundary: invert vy for bottom boundary
+            reflectBoundary(stateAtFaceArrayDown, 'y', stateAtFaceArrayUp); // Reflective boundary: invert vy for bottom boundary
             computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
             
-            drho[k] -= dt / dx * fluxY[0];
-            dpx[k] -= dt / dx * fluxY[1];
-            dpy[k] -= dt / dx * fluxY[2];
-            dE[k] -= dt / dx * fluxY[3];
+            drho[k] += dt / dx * fluxY[0];
+            dpx[k] += dt / dx * fluxY[1];
+            dpy[k] += dt / dx * fluxY[2];
+            dE[k] += dt / dx * fluxY[3];
         }
     }
     for (let j = 0; j < ny; j++) {
