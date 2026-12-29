@@ -1,0 +1,49 @@
+# Publishes both branches as one site:
+#   main         ->  martinbourne.com/otis-hydro/
+#   development  ->  martinbourne.com/otis-hydro/dev/
+# Runs on every push to either one.
+
+name: Publish site
+
+on:
+  push:
+    branches: [main, development]
+  workflow_dispatch:      # adds a button to run it by hand
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One at a time, so that two quick pushes can't trip over each other
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Get main
+        uses: actions/checkout@v7
+        with:
+          ref: main
+          path: site
+
+      - name: Get development, into a subfolder
+        uses: actions/checkout@v7
+        with:
+          ref: development
+          path: site/dev
+
+      - name: Package it all up
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5
