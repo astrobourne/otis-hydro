@@ -10,8 +10,8 @@ import { initialiseSolver } from './solver.js';
 const nx = 192;
 const ny = 192;
 const dx = 1 / nx;
-const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
-const sourcesActive = false; // Set to true to activate source terms
+const initialCondition = 'uniformBox'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
+const sourcesActive = true; // Set to true to activate source terms
 const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
 
 // initialise integration parameters
@@ -123,7 +123,7 @@ const stateAtFaceArrayUp = new Float64Array(4);
 function getStateAtFace(k, face) {
     function checkStateAtFace(stateArray) {
         if (!(stateArray[0] > 0 && stateArray[3] > 0)) {
-            throw new Error(`Unphysical state at face ${face}: rho = ${stateArray[0]}, P = ${stateArray[3]}`);
+            return getState(k);
         }
     }
     if (face === 'left') {
@@ -153,10 +153,6 @@ function getStateAtFace(k, face) {
     } else {
         throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
     }
-    // if (!(rho1 > 0 && P1 > 0)) {
-    //     return getState(k);
-    // }
-    // return [rho1, vx1, vy1, P1];
 }
 
 // Integration and animation loop
@@ -191,7 +187,7 @@ function integrationStep() {
     computeGradients(vx, dvx_dx, dvx_dy);
     computeGradients(vy, dvy_dx, dvy_dy);
     computeGradients(P, dP_dx, dP_dy);
-    calculateHalfStepUpdates(index(0, 0), dt);
+    calculateHalfStepUpdates(dt);
     for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
