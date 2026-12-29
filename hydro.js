@@ -7,11 +7,11 @@ import { setInitialConditions } from './initial_conditions.js';
 import { initialiseHelperFunctions, helperFunctions } from './state.js';
 import { initialiseSolver } from './solver.js';
 // Setup the grid resolution and cell size
-const nx = 192;
-const ny = 192;
+const nx = 256;
+const ny = 256;
 const dx = 1 / nx;
-const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
-const sourcesActive = false; // Set to true to activate source terms
+const initialCondition = 'uniformBox'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
+const sourcesActive = true; // Set to true to activate source terms
 const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
 
 // initialise integration parameters
@@ -24,8 +24,9 @@ const stepsPerFrame = 1;
 const gamma = 5/3;
 
 // Set visualization parameters
-const rhoMin = 0.01;
-const rhoMax = 4;
+const rhoMin = 0.005;
+const rhoMax = 5;
+const logScale = true; // Set to true for logarithmic scaling of density visualization
 const colorMap = 'magma'; // Options: 'beagle', 'friendly'
 
 initialiseGrid(nx, ny);
@@ -58,10 +59,22 @@ const ctx = canvas.getContext('2d');
 const image = ctx.createImageData(nx, ny);
 
 function draw() {
+    let rhok = 0;
+    let rhoMinVal = 0;
+    let rhoMaxVal = 0;
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
-            let shade = (rho[k] - rhoMin) / (rhoMax - rhoMin);
+            if (logScale) {
+                rhok = Math.log10(rho[k]);
+                rhoMinVal = Math.log10(rhoMin);
+                rhoMaxVal = Math.log10(rhoMax);
+            } else {
+                rhok = rho[k];
+                rhoMinVal = rhoMin;
+                rhoMaxVal = rhoMax;
+            }
+            let shade = (rhok - rhoMinVal) / (rhoMaxVal - rhoMinVal);
             const [r, g, b] = getColour(shade, colorMap);
             const pixel_start = 4 * index(i, ny - 1 - j);
             image.data[pixel_start + 0] = r;
@@ -112,8 +125,6 @@ function calculateHalfStepUpdates(dt) {
         }
     }
 }
-
-
 
 const stateAtFaceArrayLeft = new Float64Array(4);
 const stateAtFaceArrayRight = new Float64Array(4);
@@ -168,14 +179,14 @@ function addSourceTerms() {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             // Add a vertical jet at bottom of the domain
-            if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
+            if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
                 rho[k] = 0.1;
                 vx[k] = 0.0;
                 vy[k] = -20.0;
                 P[k] = 1.0; 
                 computeSingleConservedVariable(k);
             }
-            if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
+            if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
                 rho[k] = 0.1;
                 vx[k] = 0.0;
                 vy[k] = 20.0;
@@ -243,12 +254,12 @@ function integrationStep() {
 
 function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
-        const startTime = performance.now();
+        // const startTime = performance.now();
         integrationStep();
         computeTimeStep();
-        const endTime = performance.now();
-        const elapsedTime = endTime - startTime;
-        console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
+        // const endTime = performance.now();
+        // const elapsedTime = endTime - startTime;
+        // console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
     }
     draw();
     requestAnimationFrame(animationLoop);
