@@ -337,23 +337,25 @@ function integrationStep() {
     resetChangeArrays();
 }
 
+let frameId = 0;
 function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
         integrationStep();
         computeTimeStep();
     }
     draw();
-    requestAnimationFrame(animationLoop);
+    frameId = requestAnimationFrame(animationLoop);
 }
 
 function runSimulation() {
+    cancelAnimationFrame(frameId);
     t = 0.0;
     dt = 0.001;
     setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, uniformGravity);
     computeConservedVariables();
     draw();
     computeTimeStep();
-    requestAnimationFrame(animationLoop);
+    frameId = requestAnimationFrame(animationLoop);
 }
 
 function setupProblem(problem) {

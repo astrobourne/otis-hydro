@@ -88,6 +88,6 @@ function setupRayleighTaylor(x, y) {
 export const presetProblems ={
     rayleighTaylor:  { ic: 'rayleighTaylor',  gravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sources: false, rhoMin: 0.3,  rhoMax: 2.2 },
     kelvinHelmholtz: { ic: 'kelvinHelmholtz', gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sources: false, rhoMin: 0.8,  rhoMax: 2.2 },
-    sedovBlastWave:  { ic: 'sedovBlastWave',  gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sources: false, rhoMin: 0.01, rhoMax: 4 },
+    sedovBlastWave:  { ic: 'sedovBlastWave',  gravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sources: false, rhoMin: 0.01, rhoMax: 4 },
     jets:            { ic: 'uniformBox',      gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sources: true,  rhoMin: 0.01, rhoMax: 5 },
 };
