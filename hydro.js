@@ -100,7 +100,7 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
     }
 }
 
-function calculateHalfStepUpdates(k, dt) {
+function calculateHalfStepUpdates(dt) {
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
@@ -113,35 +113,43 @@ function calculateHalfStepUpdates(k, dt) {
     }
 }
 
+
+
+const stateAtFaceArrayLeft = new Float64Array(4);
+const stateAtFaceArrayRight = new Float64Array(4);
+const stateAtFaceArrayDown = new Float64Array(4);
+const stateAtFaceArrayUp = new Float64Array(4);
+
 function getStateAtFace(k, face) {
+    function checkStateAtFace(stateArray) {
+        if (!(stateArray[0] > 0 && stateArray[3] > 0)) {
+            throw new Error(`Unphysical state at face ${face}: rho = ${stateArray[0]}, P = ${stateArray[3]}`);
+        }
+    }
     if (face === 'left') {
-        return [
-            rho_half[k] - 0.5 * dx * drho_dx[k],
-            vx_half[k] - 0.5 * dx * dvx_dx[k],
-            vy_half[k] - 0.5 * dx * dvy_dx[k],
-            P_half[k] - 0.5 * dx * dP_dx[k]
-        ]
+        stateAtFaceArrayLeft[0] = rho_half[k] - 0.5 * dx * drho_dx[k];
+        stateAtFaceArrayLeft[1] = vx_half[k] - 0.5 * dx * dvx_dx[k];
+        stateAtFaceArrayLeft[2] = vy_half[k] - 0.5 * dx * dvy_dx[k];
+        stateAtFaceArrayLeft[3] = P_half[k] - 0.5 * dx * dP_dx[k];
+        checkStateAtFace(stateAtFaceArrayLeft);
     } else if (face === 'right') {
-        return [
-            rho_half[k] + 0.5 * dx * drho_dx[k],
-            vx_half[k] + 0.5 * dx * dvx_dx[k],
-            vy_half[k] + 0.5 * dx * dvy_dx[k],
-            P_half[k] + 0.5 * dx * dP_dx[k]
-        ]
+        stateAtFaceArrayRight[0] = rho_half[k] + 0.5 * dx * drho_dx[k];
+        stateAtFaceArrayRight[1] = vx_half[k] + 0.5 * dx * dvx_dx[k];
+        stateAtFaceArrayRight[2] = vy_half[k] + 0.5 * dx * dvy_dx[k];
+        stateAtFaceArrayRight[3] = P_half[k] + 0.5 * dx * dP_dx[k];
+        checkStateAtFace(stateAtFaceArrayRight);
     } else if (face === 'down') {
-        return [
-            rho_half[k] - 0.5 * dx * drho_dy[k],
-            vx_half[k] - 0.5 * dx * dvx_dy[k],
-            vy_half[k] - 0.5 * dx * dvy_dy[k],
-            P_half[k] - 0.5 * dx * dP_dy[k]
-        ]
+        stateAtFaceArrayDown[0] = rho_half[k] - 0.5 * dx * drho_dy[k];
+        stateAtFaceArrayDown[1] = vx_half[k] - 0.5 * dx * dvx_dy[k];
+        stateAtFaceArrayDown[2] = vy_half[k] - 0.5 * dx * dvy_dy[k];
+        stateAtFaceArrayDown[3] = P_half[k] - 0.5 * dx * dP_dy[k];
+        checkStateAtFace(stateAtFaceArrayDown);
     } else if (face === 'up') {
-        return [
-            rho_half[k] + 0.5 * dx * drho_dy[k],
-            vx_half[k] + 0.5 * dx * dvx_dy[k],
-            vy_half[k] + 0.5 * dx * dvy_dy[k],
-            P_half[k] + 0.5 * dx * dP_dy[k]
-        ]
+        stateAtFaceArrayUp[0] = rho_half[k] + 0.5 * dx * drho_dy[k];
+        stateAtFaceArrayUp[1] = vx_half[k] + 0.5 * dx * dvx_dy[k];
+        stateAtFaceArrayUp[2] = vy_half[k] + 0.5 * dx * dvy_dy[k];
+        stateAtFaceArrayUp[3] = P_half[k] + 0.5 * dx * dP_dy[k];
+        checkStateAtFace(stateAtFaceArrayUp);
     } else {
         throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
     }
@@ -190,8 +198,13 @@ function integrationStep() {
             const kRight = index((i + 1) % nx, j);
             const kUp = index(i, (j + 1) % ny);
 
-            const fluxX = computeFluxesAtFaces(getStateAtFace(k, 'right'), getStateAtFace(kRight, 'left'), 'x');
-            const fluxY = computeFluxesAtFaces(getStateAtFace(k, 'up'), getStateAtFace(kUp, 'down'), 'y');
+            getStateAtFace(k, 'right');
+            getStateAtFace(kRight, 'left');
+            getStateAtFace(k, 'up');
+            getStateAtFace(kUp, 'down');
+
+            const fluxX = computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x');
+            const fluxY = computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y');
             
             drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
             drho[kRight] += dt / dx * fluxX[0];
@@ -227,12 +240,12 @@ function integrationStep() {
 
 function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
-        const startTime = performance.now();
+        // const startTime = performance.now();
         integrationStep();
         computeTimeStep();
-        const endTime = performance.now();
-        const elapsedTime = endTime - startTime;
-        console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
+        // const endTime = performance.now();
+        // const elapsedTime = endTime - startTime;
+        // console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
     }
     draw();
     requestAnimationFrame(animationLoop);

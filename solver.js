@@ -99,6 +99,8 @@ export function initialiseSolver(helperFunctions, solver) {
             } else {
                 throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
             }
+
+
             if (waveSpeedLeft >= 0) {
                 return fluxLeft;
             } else if (waveSpeedContact >= 0) {
