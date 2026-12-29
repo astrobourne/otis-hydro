@@ -1,12 +1,29 @@
 // Otis: The Interactive Simulator, https://github.com/astrobourne/otis-hydro
 // Copyright (c) 2026 Martin Bourne. MIT licence, see LICENSE.
 
-export const initialConditions = {
+const initialConditions = {
     kelvinHelmholtz: setupKelvinHelmholtz,
     sedovBlastWave: setupSedovBlastWave,
     uniformBox: setupUniformBox,
     rayleighTaylor: setupRayleighTaylor
 };
+
+// Setup initial conditions. 
+export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index) {
+    const setupFunction = initialConditions[initialCondition];
+    if (!setupFunction) {
+        throw new Error("Invalid initial condition specified.");
+    }
+    const { rho, vx, vy, P } = gridVariables;
+	for (let j = 0; j < ny; j++) {
+		for (let i = 0; i < nx; i++) {
+			const k = index(i, j);
+			const x = (i + 0.5) * dx;
+			const y = (j + 0.5) * dx;
+          [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
+		}
+	}
+}
 
 // Setup initial conditions for kelvin-helmholtz instability. 
 function setupKelvinHelmholtz(x, y) {
@@ -32,7 +49,7 @@ function setupSedovBlastWave(x, y) {
     // Set up a high-pressure region in the center of the domain
     const r = Math.sqrt((x - 0.5) ** 2 + (y - 0.5) ** 2);
     if (r < 0.05) {
-        P = 1000.0;
+        P = 1000;
     }
 
     return [rho, vx, vy, P];

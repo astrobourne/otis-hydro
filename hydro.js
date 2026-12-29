@@ -2,42 +2,16 @@
 // Copyright (c) 2026 Martin Bourne. MIT licence, see LICENSE.
 
 import { getColour } from './colour_maps.js';
-import { initialConditions } from './initial_conditions.js';
+import { initialiseGrid, gridVariables } from './grid_variables.js';
+import { setInitialConditions } from './initial_conditions.js';
+import { initialiseHelperFunctions, helperFunctions } from './state.js';
 
 // Setup the grid resolution and cell size
 const nx = 256;
 const ny = 256;
-const dx = 1 / nx;      // the box is 1 across
-const initialCondition = 'kelvinHelmholtz'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
+const dx = 1 / nx;
+const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
 const sourcesActive = false; // Set to true to activate source terms
-
-// initialise primitive variable arrays
-const vx = new Float64Array(nx * ny);
-const vy = new Float64Array(nx * ny);
-const P = new Float64Array(nx * ny);
-
-// initialise conserved variable arrays
-const rho = new Float64Array(nx * ny);
-const px = new Float64Array(nx * ny);
-const py = new Float64Array(nx * ny);
-const E = new Float64Array(nx * ny);
-
-// initialise change in conserved variable arrays
-const drho = new Float64Array(nx * ny);
-const dpx = new Float64Array(nx * ny);
-const dpy = new Float64Array(nx * ny);
-const dE = new Float64Array(nx * ny);
-
-// initialise gradient arrays
-const drho_dx = new Float64Array(nx * ny);
-const dvx_dx = new Float64Array(nx * ny);
-const dvy_dx = new Float64Array(nx * ny);
-const dP_dx = new Float64Array(nx * ny);
-
-const drho_dy = new Float64Array(nx * ny);
-const dvx_dy = new Float64Array(nx * ny);
-const dvy_dy = new Float64Array(nx * ny);
-const dP_dy = new Float64Array(nx * ny);
 
 // initialise integration parameters
 let t = 0.0;
@@ -49,71 +23,15 @@ const stepsPerFrame = 5;
 const gamma = 5/3;
 
 // Set visualization parameters
-const rhoMin = 0.9;
-const rhoMax = 2.1;
+const rhoMin = 0.01;
+const rhoMax = 4;
 const colorMap = 'magma'; // Options: 'beagle', 'friendly'
 
-// Cell index mapping function
-function index(i, j) {
-	return j * nx + i;
-}
+initialiseGrid(nx, ny);
+initialiseHelperFunctions(nx, ny, gridVariables, gamma);
 
-// Setup initial conditions for kelvin-helmholtz instability. 
-function setInitialConditions() {
-    const setupFunction = initialConditions[initialCondition];
-    if (!setupFunction) {
-        throw new Error("Invalid initial condition specified.");
-    }
-	for (let j = 0; j < ny; j++) {
-		for (let i = 0; i < nx; i++) {
-			const k = index(i, j);
-			const x = (i + 0.5) * dx;
-			const y = (j + 0.5) * dx;
-          [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
-		}
-	}
-}
-
-function computeSingleConservedVariable(k) {
-    px[k] = rho[k] * vx[k];
-    py[k] = rho[k] * vy[k];
-    E[k] = P[k] / (gamma - 1) + 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]);
-}
-
-function computeConservedVariables() {
-    for (let j = 0; j < ny; j++) {
-        for (let i = 0; i < nx; i++) {
-            const k = index(i, j);
-            computeSingleConservedVariable(k);
-        }
-    }
-}
-
-function updateSinglePrimitiveVariable(k) {
-    vx[k] = px[k] / rho[k];
-    vy[k] = py[k] / rho[k];
-    P[k] = (gamma - 1) * (E[k] - 0.5 * rho[k] * (vx[k] * vx[k] + vy[k] * vy[k]));
-}
-
-function updatePrimitiveVariables() {
-    for (let j = 0; j < ny; j++) {
-        for (let i = 0; i < nx; i++) {
-            const k = index(i, j);
-            updateSinglePrimitiveVariable(k);
-            if (!(P[k] > 0 && rho[k] > 0)) {
-    throw new Error(`Bad cell at ${i}, ${j}, t = ${t}, rho = ${rho[k]}, P = ${P[k]}`);
-}
-        }
-    }
-}
-
-function getSoundSpeedFromState(state) {
-    return Math.sqrt(gamma * state[3] / state[0]);
-}
-
-function calculateSoundSpeed(k) {
-    return getSoundSpeedFromState(getState(k));
-}
+const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy } = gridVariables;
+const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
 
 function computeTimeStep() {
     let maxV = 0.0;
@@ -128,25 +46,6 @@ function computeTimeStep() {
         }
     }
     dt = courant * dx / maxV;
-}
-
-function resetChangeArrays() {
-    drho.fill(0);
-    dpx.fill(0);
-    dpy.fill(0);
-    dE.fill(0);
-}
-
-function getState(k) {
-    return [rho[k], vx[k], vy[k], P[k]];
-}
-
-function getEFromState(state) {
-    return state[3] / (gamma - 1) + 0.5 * state[0] * (state[1] * state[1] + state[2] * state[2]);
-}   
-
-function getConservedQFromState(state) {
-    return [state[0], state[0] * state[1], state[0] * state[2], getEFromState(state)];
 }
 
 // Draw density to canvas
@@ -174,7 +73,6 @@ function draw() {
 }
 
 // Gradients
-
 function computeLimitedSlope(left, center, right) {
     const deltaLeft = center - left;
     const deltaRight = right - center;
@@ -201,7 +99,6 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
 }
 
 // Fluxes
-
 function computeFluxes(state, dim) {
     let v1;
     if (dim === 'x') {
@@ -258,8 +155,8 @@ function getStateAtFace(k, face) {
     [rho1, vx1, vy1, P1] = getState(k);
     const div = dvx_dx[k] + dvy_dy[k];
     rho1 -= dt/2 * (vx0 * drho_dx[k] + vy0 * drho_dy[k] + rho0 * div);
-    vx1 -= dt/2 * (vx0 * dvx_dx[k] + vy0 * dvx_dy[k] + dP_dx[k] / rho1);
-    vy1 -= dt/2 * (vx0 * dvy_dx[k] + vy0 * dvy_dy[k] + dP_dy[k] / rho1);
+    vx1 -= dt/2 * (vx0 * dvx_dx[k] + vy0 * dvx_dy[k] + dP_dx[k] / rho0);
+    vy1 -= dt/2 * (vx0 * dvy_dx[k] + vy0 * dvy_dy[k] + dP_dy[k] / rho0);
     P1 -= dt/2 * (vx0 * dP_dx[k] + vy0 * dP_dy[k] + gamma * P1 * div);
     if (face === 'left') {
         rho1 -= 0.5 * dx * drho_dx[k];
@@ -291,7 +188,6 @@ function getStateAtFace(k, face) {
 }
 
 // Integration and animation loop
-
 function addSourceTerms() {
     if (!sourcesActive) {
         return;
@@ -317,7 +213,6 @@ function addSourceTerms() {
         }
     }
 }
-
 
 function integrationStep() {
     computeGradients(rho, drho_dx, drho_dy);
@@ -360,7 +255,7 @@ function integrationStep() {
         }
     }
     addSourceTerms();
-    updatePrimitiveVariables();
+    updatePrimitiveVariables(t);
     t += dt;
     resetChangeArrays();
 }
@@ -374,10 +269,8 @@ function animationLoop() {
     requestAnimationFrame(animationLoop);
 }
 
-
-
 // first step
-setInitialConditions();
+setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index);
 computeConservedVariables();
 draw();
 computeTimeStep();
