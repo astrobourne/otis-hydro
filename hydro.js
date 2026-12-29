@@ -24,10 +24,10 @@ const stepsPerFrame = 1;
 const gamma = 5/3;
 
 // Set visualization parameters
-const rhoMin = 0.005;
+const rhoMin = 0.01;
 const rhoMax = 5;
 const logScale = true; // Set to true for logarithmic scaling of density visualization
-const colorMap = 'magma'; // Options: 'beagle', 'friendly'
+const colorMap = 'ice'; // Options: 'beagle', 'friendly', 'inferno', 'magma', 'viridis', 'cividis', 'ice', 'ember', 'nebula', 'blueRed'
 
 initialiseGrid(nx, ny);
 initialiseHelperFunctions(nx, ny, gridVariables, gamma);
@@ -132,41 +132,35 @@ const stateAtFaceArrayDown = new Float64Array(4);
 const stateAtFaceArrayUp = new Float64Array(4);
 
 function getStateAtFace(k, face, stateOut) {
-    function checkStateAtFace(stateArray) {
-        if (!(stateArray[0] > 0 && stateArray[3] > 0)) {
-            state = getState(k);
-            stateOut[0] = state[0];
-            stateOut[1] = state[1];
-            stateOut[2] = state[2];
-            stateOut[3] = state[3];
-        }
-    }
     if (face === 'left') {
         stateOut[0] = rho_half[k] - 0.5 * dx * drho_dx[k];
         stateOut[1] = vx_half[k] - 0.5 * dx * dvx_dx[k];
         stateOut[2] = vy_half[k] - 0.5 * dx * dvy_dx[k];
         stateOut[3] = P_half[k] - 0.5 * dx * dP_dx[k];
-        checkStateAtFace(stateAtFaceArrayLeft);
     } else if (face === 'right') {
         stateOut[0] = rho_half[k] + 0.5 * dx * drho_dx[k];
         stateOut[1] = vx_half[k] + 0.5 * dx * dvx_dx[k];
         stateOut[2] = vy_half[k] + 0.5 * dx * dvy_dx[k];
         stateOut[3] = P_half[k] + 0.5 * dx * dP_dx[k];
-        checkStateAtFace(stateAtFaceArrayRight);
     } else if (face === 'down') {
         stateOut[0] = rho_half[k] - 0.5 * dx * drho_dy[k];
         stateOut[1] = vx_half[k] - 0.5 * dx * dvx_dy[k];
         stateOut[2] = vy_half[k] - 0.5 * dx * dvy_dy[k];
         stateOut[3] = P_half[k] - 0.5 * dx * dP_dy[k];
-        checkStateAtFace(stateAtFaceArrayDown);
     } else if (face === 'up') {
         stateOut[0] = rho_half[k] + 0.5 * dx * drho_dy[k];
         stateOut[1] = vx_half[k] + 0.5 * dx * dvx_dy[k];
         stateOut[2] = vy_half[k] + 0.5 * dx * dvy_dy[k];
         stateOut[3] = P_half[k] + 0.5 * dx * dP_dy[k];
-        checkStateAtFace(stateAtFaceArrayUp);
     } else {
         throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
+    }
+    if (!(stateOut[0] > 0 && stateOut[3] > 0)) {
+        const state = getState(k);
+        stateOut[0] = state[0];
+        stateOut[1] = state[1];
+        stateOut[2] = state[2];
+        stateOut[3] = state[3];
     }
 }
 

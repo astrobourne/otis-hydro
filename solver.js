@@ -4,8 +4,6 @@
 export function initialiseSolver(helperFunctions, solver) {
     const { getSoundSpeedFromState, getConservedQFromState, getEFromState } = helperFunctions; 
 
-    let E = 0;
-
     const fluxTempLeft = new Float64Array(4);
     const fluxTempRight = new Float64Array(4);
 
@@ -20,7 +18,7 @@ export function initialiseSolver(helperFunctions, solver) {
             throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
         }
 
-        E = getEFromState(state);
+        const E = getEFromState(state);
         fluxOut[0] = state[0] * v1;
         fluxOut[1] = state[0] * state[1] * v1;
         fluxOut[2] = state[0] * state[2] * v1;
@@ -31,14 +29,13 @@ export function initialiseSolver(helperFunctions, solver) {
         } else if (dim === 'y') {
             fluxOut[2] += state[3];
         }
+        return E;
     }
 
     if (solver === 'rusanov') {
         function computeFluxesAtFaces(stateLeft, stateRight, dim, fluxOut) {
             const conservedLeft = getConservedQFromState(stateLeft);
             const conservedRight = getConservedQFromState(stateRight);  
-            let fluxLeft = [];
-            let fluxRight = [];
             let vMax = 0;
             computeFluxes(stateLeft, dim, fluxTempLeft);
             computeFluxes(stateRight, dim, fluxTempRight);
@@ -56,23 +53,21 @@ export function initialiseSolver(helperFunctions, solver) {
         }
         return { computeFluxesAtFaces };
     } else if (solver === 'hllc') {
-        function getContactState(rho, vx, vy, P, E, waveSpeed, waveSpeedContact, dim) {
+        const contactStateTemp = new Float64Array(4);
+
+        function setContactState(rho, vx, vy, P, E, waveSpeed, waveSpeedContact, dim) {
             if (dim === 'x') {
                 const rhoContact = rho * (waveSpeed - vx) / (waveSpeed - waveSpeedContact);
-                return [
-                    rhoContact,
-                    rhoContact * waveSpeedContact,
-                    rhoContact * vy,
-                    rhoContact * (E / rho + (waveSpeedContact - vx) * (waveSpeedContact + P / (rho * (waveSpeed - vx))))
-                ]
+                contactStateTemp[0] = rhoContact;
+                contactStateTemp[1] = rhoContact * waveSpeedContact;
+                contactStateTemp[2] = rhoContact * vy;
+                contactStateTemp[3] = rhoContact * (E / rho + (waveSpeedContact - vx) * (waveSpeedContact + P / (rho * (waveSpeed - vx))));
             } else if (dim === 'y') {
                 const rhoContact = rho * (waveSpeed - vy) / (waveSpeed - waveSpeedContact);
-                return [
-                    rhoContact,
-                    rhoContact * vx,
-                    rhoContact * waveSpeedContact,
-                    rhoContact * (E / rho + (waveSpeedContact - vy) * (waveSpeedContact + P / (rho * (waveSpeed - vy))))
-                ]
+                contactStateTemp[0] = rhoContact;
+                contactStateTemp[1] = rhoContact * vx;
+                contactStateTemp[2] = rhoContact * waveSpeedContact;
+                contactStateTemp[3] = rhoContact * (E / rho + (waveSpeedContact - vy) * (waveSpeedContact + P / (rho * (waveSpeed - vy))));
             } else {
                 throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
             }
@@ -103,21 +98,23 @@ export function initialiseSolver(helperFunctions, solver) {
                 fluxOut[2] = fluxTempLeft[2];
                 fluxOut[3] = fluxTempLeft[3];
             } else if (waveSpeedContact >= 0) {
+                const E = getEFromState(stateLeft);
                 computeFluxes(stateLeft, dim, fluxTempLeft);
                 const conservedLeft = getConservedQFromState(stateLeft);
-                const contactState = getContactState(stateLeft[0], stateLeft[1], stateLeft[2], stateLeft[3], E, waveSpeedLeft, waveSpeedContact, dim);
-                fluxOut[0] = fluxTempLeft[0] + waveSpeedLeft * (contactState[0] - conservedLeft[0]);
-                fluxOut[1] = fluxTempLeft[1] + waveSpeedLeft * (contactState[1] - conservedLeft[1]);
-                fluxOut[2] = fluxTempLeft[2] + waveSpeedLeft * (contactState[2] - conservedLeft[2]);
-                fluxOut[3] = fluxTempLeft[3] + waveSpeedLeft * (contactState[3] - conservedLeft[3]);
+                setContactState(stateLeft[0], stateLeft[1], stateLeft[2], stateLeft[3], E, waveSpeedLeft, waveSpeedContact, dim);
+                fluxOut[0] = fluxTempLeft[0] + waveSpeedLeft * (contactStateTemp[0] - conservedLeft[0]);
+                fluxOut[1] = fluxTempLeft[1] + waveSpeedLeft * (contactStateTemp[1] - conservedLeft[1]);
+                fluxOut[2] = fluxTempLeft[2] + waveSpeedLeft * (contactStateTemp[2] - conservedLeft[2]);
+                fluxOut[3] = fluxTempLeft[3] + waveSpeedLeft * (contactStateTemp[3] - conservedLeft[3]);
             } else if (waveSpeedRight > 0) {
+                const E = getEFromState(stateRight);
                 computeFluxes(stateRight, dim, fluxTempRight);
                 const conservedRight = getConservedQFromState(stateRight); 
-                const contactState = getContactState(stateRight[0], stateRight[1], stateRight[2], stateRight[3], E, waveSpeedRight, waveSpeedContact, dim);
-                fluxOut[0] = fluxTempRight[0] + waveSpeedRight * (contactState[0] - conservedRight[0]);
-                fluxOut[1] = fluxTempRight[1] + waveSpeedRight * (contactState[1] - conservedRight[1]);
-                fluxOut[2] = fluxTempRight[2] + waveSpeedRight * (contactState[2] - conservedRight[2]);
-                fluxOut[3] = fluxTempRight[3] + waveSpeedRight * (contactState[3] - conservedRight[3]);
+                setContactState(stateRight[0], stateRight[1], stateRight[2], stateRight[3], E, waveSpeedRight, waveSpeedContact, dim);
+                fluxOut[0] = fluxTempRight[0] + waveSpeedRight * (contactStateTemp[0] - conservedRight[0]);
+                fluxOut[1] = fluxTempRight[1] + waveSpeedRight * (contactStateTemp[1] - conservedRight[1]);
+                fluxOut[2] = fluxTempRight[2] + waveSpeedRight * (contactStateTemp[2] - conservedRight[2]);
+                fluxOut[3] = fluxTempRight[3] + waveSpeedRight * (contactStateTemp[3] - conservedRight[3]);
             } else {
                 computeFluxes(stateRight, dim, fluxTempRight);
                 fluxOut[0] = fluxTempRight[0];
