@@ -7,6 +7,7 @@ import { setInitialConditions } from './initial_conditions.js';
 import { initialiseHelperFunctions, helperFunctions } from './state.js';
 import { initialiseSolver } from './solver.js';
 import { initialiseGravity } from './gravity.js';
+
 // Setup the grid resolution and cell size
 const nx = 256;
 const ny = 256;
@@ -15,6 +16,8 @@ const initialCondition = 'uniformBox'; // Options: 'kelvinHelmholtz', 'sedovBlas
 const sourcesActive = true; // Set to true to activate source terms
 const uniformGravity = 0; // Set to a non-zero value to activate uniform gravity in the negative y-direction
 const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
+const boundaryX = 'periodic'; // Options: 'periodic', 'reflective'
+const boundaryY = 'reflective'; // Options: 'periodic', 'reflective'
 
 // initialise integration parameters
 let t = 0.0;
@@ -38,7 +41,7 @@ const  { computeFluxesAtFaces } = initialiseSolver(helperFunctions, solver);
 const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half } = gridVariables;
 const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
 
-const applyGravty = initialiseGravity(uniformGravity, nx, ny);
+const applyGravity = initialiseGravity(uniformGravity, nx, ny);
 
 function computeTimeStep() {
     let maxV = 0.0;
@@ -215,6 +218,10 @@ function integrationStep() {
             getStateAtFace(k, 'up', stateAtFaceArrayUp);
             getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
 
+            if (boundaryY == 'reflective' && j == ny - 1) {
+                stateAtFaceArrayDown[2] = -stateAtFaceArrayDown[2]; // Reflective boundary: invert vy for top boundary
+            }
+        
             computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
             computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
 
@@ -235,6 +242,19 @@ function integrationStep() {
             dE[kUp] += dt / dx * fluxY[3];
 		}
 	}
+    if (boundaryY === 'reflective') {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, 0);
+            getStateAtFace(k, 'down', stateAtFaceArrayDown);
+            stateAtFaceArrayDown[2] = -stateAtFaceArrayDown[2]; // Reflective boundary: invert vy for bottom boundary
+            computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
+            
+            drho[k] -= dt / dx * fluxY[0];
+            dpx[k] -= dt / dx * fluxY[1];
+            dpy[k] -= dt / dx * fluxY[2];
+            dE[k] -= dt / dx * fluxY[3];
+        }
+    }
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
@@ -245,7 +265,7 @@ function integrationStep() {
         }
     }
     addSourceTerms();
-    applyGravty(dt);
+    applyGravity(dt);
     updatePrimitiveVariables(t);
     t += dt;
     resetChangeArrays();
