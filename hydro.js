@@ -10,8 +10,8 @@ import { initialiseSolver } from './solver.js';
 const nx = 192;
 const ny = 192;
 const dx = 1 / nx;
-const initialCondition = 'uniformBox'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
-const sourcesActive = true; // Set to true to activate source terms
+const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
+const sourcesActive = false; // Set to true to activate source terms
 const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
 
 // initialise integration parameters
@@ -182,6 +182,9 @@ function addSourceTerms() {
     }
 }
 
+const fluxX = new Float64Array(4);
+const fluxY = new Float64Array(4);
+
 function integrationStep() {
     computeGradients(rho, drho_dx, drho_dy);
     computeGradients(vx, dvx_dx, dvx_dy);
@@ -199,9 +202,9 @@ function integrationStep() {
             getStateAtFace(k, 'up');
             getStateAtFace(kUp, 'down');
 
-            const fluxX = computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x');
-            const fluxY = computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y');
-            
+            computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
+            computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
+
             drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
             drho[kRight] += dt / dx * fluxX[0];
             drho[kUp] += dt / dx * fluxY[0];
@@ -236,12 +239,12 @@ function integrationStep() {
 
 function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
-        // const startTime = performance.now();
+        const startTime = performance.now();
         integrationStep();
         computeTimeStep();
-        // const endTime = performance.now();
-        // const elapsedTime = endTime - startTime;
-        // console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
+        const endTime = performance.now();
+        const elapsedTime = endTime - startTime;
+        console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
     }
     draw();
     requestAnimationFrame(animationLoop);
