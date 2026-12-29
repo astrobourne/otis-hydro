@@ -3,7 +3,7 @@
 
 import { getColour } from './colour_maps.js';
 import { initialiseGrid, gridVariables } from './grid_variables.js';
-import { setInitialConditions } from './initial_conditions.js';
+import { setInitialConditions, presetProblems } from './initial_conditions.js';
 import { initialiseHelperFunctions, helperFunctions } from './state.js';
 import { initialiseSolver } from './solver.js';
 import { initialiseGravity } from './gravity.js';
@@ -12,12 +12,15 @@ import { initialiseGravity } from './gravity.js';
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;
-const initialCondition = 'rayleighTaylor'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
-const sourcesActive = false; // Set to true to activate source terms
-const uniformGravity = -2; // Set to a non-zero value to activate uniform gravity in the negative y-direction
 const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
-const boundaryX = 'periodic'; // Options: 'periodic', 'reflective'
-const boundaryY = 'reflective'; // Options: 'periodic', 'reflective'
+
+let problem = 'rayleighTaylor'; // Options: 'rayleighTaylor', 'kelvinHelmholtz', 'sedovBlastWave', 'jets'
+let initialCondition = presetProblems[problem].ic;
+let sourcesActive = presetProblems[problem].sources;
+let uniformGravity = presetProblems[problem].gravity;
+
+let boundaryX = presetProblems[problem].boundaryX; // Options: 'periodic', 'reflective'
+let boundaryY = presetProblems[problem].boundaryY; // Options: 'periodic', 'reflective'
 
 // initialise integration parameters
 let t = 0.0;
@@ -29,9 +32,9 @@ const stepsPerFrame = 5;
 const gamma = 5/3;
 
 // Set visualization parameters
-const rhoMin = 0.01;
-const rhoMax = 5;
-const logScale = true; // Set to true for logarithmic scaling of density visualization
+let rhoMin = presetProblems[problem].rhoMin;
+let rhoMax = presetProblems[problem].rhoMax;
+let logScale = true; // Set to true for logarithmic scaling of density visualization
 const colorMap = 'ice'; // Options: 'beagle', 'friendly', 'inferno', 'magma', 'viridis', 'cividis', 'ice', 'ember', 'nebula', 'blueRed'
 
 initialiseGrid(nx, ny);
@@ -41,7 +44,7 @@ const  { computeFluxesAtFaces } = initialiseSolver(helperFunctions, solver);
 const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half } = gridVariables;
 const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
 
-const applyGravity = initialiseGravity(uniformGravity, nx, ny);
+let applyGravity = initialiseGravity(uniformGravity, nx, ny);
 
 function computeTimeStep() {
     let maxV = 0.0;
@@ -336,21 +339,41 @@ function integrationStep() {
 
 function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
-        // const startTime = performance.now();
         integrationStep();
         computeTimeStep();
-        // const endTime = performance.now();
-        // const elapsedTime = endTime - startTime;
-        // console.log(`Step time: ${elapsedTime.toFixed(2)} ms, dt: ${dt.toExponential(2)}, t: ${t.toFixed(4)}`);
     }
     draw();
     requestAnimationFrame(animationLoop);
 }
 
-// first step
-setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, uniformGravity);
-computeConservedVariables();
-draw();
-computeTimeStep();
-requestAnimationFrame(animationLoop);
+function runSimulation() {
+    t = 0.0;
+    dt = 0.001;
+    setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, uniformGravity);
+    computeConservedVariables();
+    draw();
+    computeTimeStep();
+    requestAnimationFrame(animationLoop);
+}
 
+function setupProblem(problem) {
+    initialCondition = presetProblems[problem].ic;
+    sourcesActive = presetProblems[problem].sources;
+    uniformGravity = presetProblems[problem].gravity;
+    boundaryX = presetProblems[problem].boundaryX;
+    boundaryY = presetProblems[problem].boundaryY;
+    uniformGravity = presetProblems[problem].gravity;
+    rhoMin = presetProblems[problem].rhoMin;
+    rhoMax = presetProblems[problem].rhoMax;
+    applyGravity = initialiseGravity(uniformGravity, nx, ny);
+    runSimulation();
+}
+
+runSimulation();
+
+// interaction
+const logBox = document.getElementById('logScale');
+logBox.addEventListener('change', () => { logScale = logBox.checked; });
+
+const problemMenu = document.getElementById('problem');
+problemMenu.addEventListener('change', () => setupProblem(problemMenu.value));
