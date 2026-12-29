@@ -120,35 +120,39 @@ const stateAtFaceArrayRight = new Float64Array(4);
 const stateAtFaceArrayDown = new Float64Array(4);
 const stateAtFaceArrayUp = new Float64Array(4);
 
-function getStateAtFace(k, face) {
+function getStateAtFace(k, face, stateOut) {
     function checkStateAtFace(stateArray) {
         if (!(stateArray[0] > 0 && stateArray[3] > 0)) {
-            return getState(k);
+            state = getState(k);
+            stateOut[0] = state[0];
+            stateOut[1] = state[1];
+            stateOut[2] = state[2];
+            stateOut[3] = state[3];
         }
     }
     if (face === 'left') {
-        stateAtFaceArrayLeft[0] = rho_half[k] - 0.5 * dx * drho_dx[k];
-        stateAtFaceArrayLeft[1] = vx_half[k] - 0.5 * dx * dvx_dx[k];
-        stateAtFaceArrayLeft[2] = vy_half[k] - 0.5 * dx * dvy_dx[k];
-        stateAtFaceArrayLeft[3] = P_half[k] - 0.5 * dx * dP_dx[k];
+        stateOut[0] = rho_half[k] - 0.5 * dx * drho_dx[k];
+        stateOut[1] = vx_half[k] - 0.5 * dx * dvx_dx[k];
+        stateOut[2] = vy_half[k] - 0.5 * dx * dvy_dx[k];
+        stateOut[3] = P_half[k] - 0.5 * dx * dP_dx[k];
         checkStateAtFace(stateAtFaceArrayLeft);
     } else if (face === 'right') {
-        stateAtFaceArrayRight[0] = rho_half[k] + 0.5 * dx * drho_dx[k];
-        stateAtFaceArrayRight[1] = vx_half[k] + 0.5 * dx * dvx_dx[k];
-        stateAtFaceArrayRight[2] = vy_half[k] + 0.5 * dx * dvy_dx[k];
-        stateAtFaceArrayRight[3] = P_half[k] + 0.5 * dx * dP_dx[k];
+        stateOut[0] = rho_half[k] + 0.5 * dx * drho_dx[k];
+        stateOut[1] = vx_half[k] + 0.5 * dx * dvx_dx[k];
+        stateOut[2] = vy_half[k] + 0.5 * dx * dvy_dx[k];
+        stateOut[3] = P_half[k] + 0.5 * dx * dP_dx[k];
         checkStateAtFace(stateAtFaceArrayRight);
     } else if (face === 'down') {
-        stateAtFaceArrayDown[0] = rho_half[k] - 0.5 * dx * drho_dy[k];
-        stateAtFaceArrayDown[1] = vx_half[k] - 0.5 * dx * dvx_dy[k];
-        stateAtFaceArrayDown[2] = vy_half[k] - 0.5 * dx * dvy_dy[k];
-        stateAtFaceArrayDown[3] = P_half[k] - 0.5 * dx * dP_dy[k];
+        stateOut[0] = rho_half[k] - 0.5 * dx * drho_dy[k];
+        stateOut[1] = vx_half[k] - 0.5 * dx * dvx_dy[k];
+        stateOut[2] = vy_half[k] - 0.5 * dx * dvy_dy[k];
+        stateOut[3] = P_half[k] - 0.5 * dx * dP_dy[k];
         checkStateAtFace(stateAtFaceArrayDown);
     } else if (face === 'up') {
-        stateAtFaceArrayUp[0] = rho_half[k] + 0.5 * dx * drho_dy[k];
-        stateAtFaceArrayUp[1] = vx_half[k] + 0.5 * dx * dvx_dy[k];
-        stateAtFaceArrayUp[2] = vy_half[k] + 0.5 * dx * dvy_dy[k];
-        stateAtFaceArrayUp[3] = P_half[k] + 0.5 * dx * dP_dy[k];
+        stateOut[0] = rho_half[k] + 0.5 * dx * drho_dy[k];
+        stateOut[1] = vx_half[k] + 0.5 * dx * dvx_dy[k];
+        stateOut[2] = vy_half[k] + 0.5 * dx * dvy_dy[k];
+        stateOut[3] = P_half[k] + 0.5 * dx * dP_dy[k];
         checkStateAtFace(stateAtFaceArrayUp);
     } else {
         throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
@@ -197,10 +201,10 @@ function integrationStep() {
             const kRight = index((i + 1) % nx, j);
             const kUp = index(i, (j + 1) % ny);
 
-            getStateAtFace(k, 'right');
-            getStateAtFace(kRight, 'left');
-            getStateAtFace(k, 'up');
-            getStateAtFace(kUp, 'down');
+            getStateAtFace(k, 'right', stateAtFaceArrayRight);
+            getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
+            getStateAtFace(k, 'up', stateAtFaceArrayUp);
+            getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
 
             computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
             computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
