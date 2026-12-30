@@ -54,7 +54,6 @@ function computeTimeStep() {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             const c_s = calculateSoundSpeed(k);
-            console.log(`Sound speed at cell (${i}, ${j}): ${c_s.toFixed(3)}`);
             const v = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]) + c_s;
             if (v > maxV) {
                 maxV = v;
@@ -377,31 +376,40 @@ function runSimulation() {
     frameId = requestAnimationFrame(animationLoop);
 }
 
+const defaultConfig = {
+    nx: 256, ny: 256, solver: 'hllc', courant: 0.5, gamma: 5/3, stepsPerFrame: 5,
+    initialCondition: 'uniformBox', uniformGravity: 0,
+    boundaryX: 'periodic', boundaryY: 'periodic',
+    sourcesActive: false, sources: [],
+    rhoMin: 0.01, rhoMax: 5, logScale: true, colorMap: 'ice',
+};
+
 function initialiseSimulation(simulationConfig) {
-    nx = simulationConfig.hasOwnProperty('nx') ? simulationConfig.nx : 256;
-    ny = simulationConfig.hasOwnProperty('ny') ? simulationConfig.ny : 256;
+    const config = { ...defaultConfig, ...simulationConfig };
+    nx = config.nx;
+    ny = config.ny;
     dx = 1/nx;
-    solver = simulationConfig.hasOwnProperty('solver') ? simulationConfig.solver : 'hllc';
-    initialCondition = simulationConfig.hasOwnProperty('initialCondition') ? simulationConfig.initialCondition : 'rayleighTaylor';
-    sourcesActive = simulationConfig.sourcesActive;
-    sources = simulationConfig.sources;
+    solver = config.solver;
+    initialCondition = config.initialCondition;
+    sourcesActive = config.sourcesActive;
+    sources = config.sources;
     jetActive = sources.includes('jet');
     windActive = sources.includes('wind');
-    uniformGravity = simulationConfig.uniformGravity;
-    boundaryX = simulationConfig.boundaryX;
-    boundaryY = simulationConfig.boundaryY;
-    rhoMin = simulationConfig.rhoMin;
-    rhoMax = simulationConfig.rhoMax;
-    t = simulationConfig.hasOwnProperty('t') ? simulationConfig.t : 0.0;
-    courant = simulationConfig.hasOwnProperty('courant') ? simulationConfig.courant : 0.5;
-    stepsPerFrame = simulationConfig.stepsPerFrame;
-    gamma = simulationConfig.gamma;
-    logScale = simulationConfig.logScale;
-    colorMap = simulationConfig.hasOwnProperty('colorMap') ? simulationConfig.colorMap : 'ice';
+    uniformGravity = config.uniformGravity;
+    boundaryX = config.boundaryX;
+    boundaryY = config.boundaryY;
+    rhoMin = config.rhoMin;
+    rhoMax = config.rhoMax;
+    t = config.t !== undefined ? config.t : 0.0;
+    courant = config.courant !== undefined ? config.courant : 0.5;
+    stepsPerFrame = config.stepsPerFrame !== undefined ? config.stepsPerFrame : 5;
+    gamma = config.gamma !== undefined ? config.gamma : 5/3;
+    logScale = config.logScale !== undefined ? config.logScale : true;
+    colorMap = config.colorMap !== undefined ? config.colorMap : 'ice';
 
     initialiseGrid(nx, ny);
     initialiseHelperFunctions(nx, ny, gridVariables, gamma);
-    computeFluxesAtFaces = initialiseSolver(helperFunctions, solver);
+    computeFluxesAtFaces = initialiseSolver(helperFunctions, solver).computeFluxesAtFaces;
 
     vx = gridVariables.vx;
     vy = gridVariables.vy;

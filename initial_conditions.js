@@ -103,9 +103,9 @@ function setupCloud(x, y) {
 
 
 export const presetProblems ={
-    rayleighTaylor:  { ic: 'rayleighTaylor',  gravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.3,  rhoMax: 2.2 },
-    kelvinHelmholtz: { ic: 'kelvinHelmholtz', gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.8,  rhoMax: 2.2 },
-    sedovBlastWave:  { ic: 'sedovBlastWave',  gravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, sources: [], rhoMin: 0.01, rhoMax: 4 },
-    jets:            { ic: 'uniformBox',      gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5 },
-    cloud:           { ic: 'cloud',           gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20 }
+    rayleighTaylor:  { initialCondition: 'rayleighTaylor',  uniformGravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.3,  rhoMax: 2.2 },
+    kelvinHelmholtz: { initialCondition: 'kelvinHelmholtz', uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.8,  rhoMax: 2.2 },
+    sedovBlastWave:  { initialCondition: 'sedovBlastWave',  uniformGravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, sources: [], rhoMin: 0.01, rhoMax: 4 },
+    jets:            { initialCondition: 'uniformBox',      uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5 },
+    cloud:           { initialCondition: 'cloud',           uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20 }
 };
