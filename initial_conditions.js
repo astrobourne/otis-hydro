@@ -6,14 +6,15 @@ const initialConditions = {
     sedovBlastWave: setupSedovBlastWave,
     uniformBox: setupUniformBox,
     rayleighTaylor: setupRayleighTaylor,
-    cloud: setupCloud
+    cloud: setupCloud,
+    hydrostatic: setupHydrostatic
 };
 
-let g = 0.0; // Default value for uniform gravity
+let config;
 
 // Setup initial conditions. 
-export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, gravity) {
-    g = gravity; // Update the uniform gravity value
+export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, simulationConfig) {
+    config = simulationConfig;
     const setupFunction = initialConditions[initialCondition];
     if (!setupFunction) {
         throw new Error("Invalid initial condition specified.");
@@ -70,6 +71,7 @@ function setupUniformBox(x, y) {
 
 function setupRayleighTaylor(x, y) {
     let rho, vx, vy, P;
+    const g = config.uniformGravity;
     if (y > 0.5) {
         rho = 2.0;
     } else {
@@ -85,10 +87,23 @@ function setupRayleighTaylor(x, y) {
     return [rho, vx, vy, P];
 }   
 
+function setupHydrostatic(x, y) {
+    const g = config.uniformGravity;
+    let rho, vx, vy, P;
+    rho = 2.0;
+    vx = 0.0;
+    vy = 0.0;
+    P = 2.5 + g * rho * (y - 0.5);
+    if (P < 0) {
+        throw new Error(`Pressure is negative at (x=${x}, y=${y}). Check the gravity value.`);
+    }
+    return [rho, vx, vy, P];
+}   
+
 function setupCloud(x, y) {
     let rho, vx, vy, P;
-    const r = Math.sqrt((x - 0.25) ** 2 + (y - 0.5) ** 2);
-    if (r < 0.1) {
+    const r = Math.sqrt((x - 0.15) ** 2 + (y - 0.125) ** 2);
+    if (r < 0.05) {
         rho = 20.0;
     } else {
         rho = 1.0;
@@ -107,5 +122,6 @@ export const presetProblems ={
     kelvinHelmholtz: { initialCondition: 'kelvinHelmholtz', uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.8,  rhoMax: 2.2 },
     sedovBlastWave:  { initialCondition: 'sedovBlastWave',  uniformGravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, sources: [], rhoMin: 0.01, rhoMax: 4 },
     jets:            { initialCondition: 'uniformBox',      uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5 },
-    cloud:           { initialCondition: 'cloud',           uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20 }
+    cloud:           { initialCondition: 'cloud', nx: 512, ny: 128, uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20 },
+    droplets:        { initialCondition: 'hydrostatic', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'periodic', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 20 }
 };

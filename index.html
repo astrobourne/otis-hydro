@@ -17,11 +17,13 @@
 	<canvas id="sim"></canvas>
 	<label><input type="checkbox" id="logScale" checked> Log scale</label>
 	<select id="problem">
+	<option value="droplets">Droplets</option>
     <option value="rayleighTaylor">Rayleigh-Taylor</option>
     <option value="kelvinHelmholtz">Kelvin-Helmholtz</option>
     <option value="sedovBlastWave">Blast wave</option>
     <option value="jets">Jets</option>
 	<option value="cloud">Cloud</option>
+	<option value="droplets">Droplets</option>
 	</select>
 	<script>
 		// Show the label on localhost and on the /dev/ page, but not on the live one
@@ -32,6 +34,6 @@
 			document.title = 'DEV ' + document.title;
 		}
 	</script>
-	<script type="module" src="hydro.js"></script>
+	<script type="module" src="main.js"></script>
 </body>
 </html>
