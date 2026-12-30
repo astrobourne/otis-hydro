@@ -5,7 +5,8 @@ const initialConditions = {
     kelvinHelmholtz: setupKelvinHelmholtz,
     sedovBlastWave: setupSedovBlastWave,
     uniformBox: setupUniformBox,
-    rayleighTaylor: setupRayleighTaylor
+    rayleighTaylor: setupRayleighTaylor,
+    cloud: setupCloud
 };
 
 let g = 0.0; // Default value for uniform gravity
@@ -84,10 +85,27 @@ function setupRayleighTaylor(x, y) {
     return [rho, vx, vy, P];
 }   
 
+function setupCloud(x, y) {
+    let rho, vx, vy, P;
+    const r = Math.sqrt((x - 0.25) ** 2 + (y - 0.5) ** 2);
+    if (r < 0.1) {
+        rho = 20.0;
+    } else {
+        rho = 1.0;
+    }
+    vx = 0.0;
+    vy = 0.0;
+    P = 1.0;
+
+    return [rho, vx, vy, P];
+}   
+
+
 
 export const presetProblems ={
-    rayleighTaylor:  { ic: 'rayleighTaylor',  gravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sources: false, rhoMin: 0.3,  rhoMax: 2.2 },
-    kelvinHelmholtz: { ic: 'kelvinHelmholtz', gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sources: false, rhoMin: 0.8,  rhoMax: 2.2 },
-    sedovBlastWave:  { ic: 'sedovBlastWave',  gravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sources: false, rhoMin: 0.01, rhoMax: 4 },
-    jets:            { ic: 'uniformBox',      gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sources: true,  rhoMin: 0.01, rhoMax: 5 },
+    rayleighTaylor:  { ic: 'rayleighTaylor',  gravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.3,  rhoMax: 2.2 },
+    kelvinHelmholtz: { ic: 'kelvinHelmholtz', gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.8,  rhoMax: 2.2 },
+    sedovBlastWave:  { ic: 'sedovBlastWave',  gravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, sources: [], rhoMin: 0.01, rhoMax: 4 },
+    jets:            { ic: 'uniformBox',      gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5 },
+    cloud:           { ic: 'cloud',           gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20 }
 };

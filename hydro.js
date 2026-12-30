@@ -9,40 +9,42 @@ import { initialiseSolver } from './solver.js';
 import { initialiseGravity } from './gravity.js';
 
 // Setup the grid resolution and cell size
-const nx = 256;
-const ny = 256;
-const dx = 1 / nx;
-const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
+let nx;
+let ny;
+let dx;
+let solver;
 
-let problem = 'rayleighTaylor'; // Options: 'rayleighTaylor', 'kelvinHelmholtz', 'sedovBlastWave', 'jets'
-let initialCondition = presetProblems[problem].ic;
-let sourcesActive = presetProblems[problem].sources;
-let uniformGravity = presetProblems[problem].gravity;
+let initialCondition;
+let sourcesActive;
+let sources;
+let jetActive;
+let windActive;
+let uniformGravity;
 
-let boundaryX = presetProblems[problem].boundaryX; // Options: 'periodic', 'reflective'
-let boundaryY = presetProblems[problem].boundaryY; // Options: 'periodic', 'reflective'
+let boundaryX; // Options: 'periodic', 'reflective'
+let boundaryY; // Options: 'periodic', 'reflective'
 
 // initialise integration parameters
 let t = 0.0;
 let dt = 0.001;
-const courant = 0.5;
-const stepsPerFrame = 5;
+let courant = 0.5;
+let stepsPerFrame = 5;
 
 // Set physical constants
-const gamma = 5/3;
+let gamma = 5/3;
 
 // Set visualization parameters
-let rhoMin = presetProblems[problem].rhoMin;
-let rhoMax = presetProblems[problem].rhoMax;
+let rhoMin;
+let rhoMax;
 let logScale = true; // Set to true for logarithmic scaling of density visualization
-const colorMap = 'ice'; // Options: 'beagle', 'friendly', 'inferno', 'magma', 'viridis', 'cividis', 'ice', 'ember', 'nebula', 'blueRed'
+let colorMap = 'ice'; // Options: 'beagle', 'friendly', 'inferno', 'magma', 'viridis', 'cividis', 'ice', 'ember', 'nebula', 'blueRed'
 
-initialiseGrid(nx, ny);
-initialiseHelperFunctions(nx, ny, gridVariables, gamma);
-const  { computeFluxesAtFaces } = initialiseSolver(helperFunctions, solver);
+// initialiseGrid(nx, ny);
+// initialiseHelperFunctions(nx, ny, gridVariables, gamma);
+let  computeFluxesAtFaces;
 
-const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half } = gridVariables;
-const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
+let vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half;
+let index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, calculateSoundSpeed, resetChangeArrays;
 
 let applyGravity = initialiseGravity(uniformGravity, nx, ny);
 
@@ -52,21 +54,27 @@ function computeTimeStep() {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             const c_s = calculateSoundSpeed(k);
+            console.log(`Sound speed at cell (${i}, ${j}): ${c_s.toFixed(3)}`);
             const v = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]) + c_s;
             if (v > maxV) {
                 maxV = v;
             }
         }
     }
+    console.log(`Max velocity + sound speed: ${maxV.toFixed(3)}`, `Courant number: ${courant}`, `dx: ${dx}`);
     dt = courant * dx / maxV;
 }
 
-// Draw density to canvas
-const canvas = document.getElementById('sim');
-canvas.width = nx;
-canvas.height = ny;
-const ctx = canvas.getContext('2d');
-const image = ctx.createImageData(nx, ny);
+let canvas, ctx, image;
+
+function setupCanvas() {
+    // Draw density to canvas
+    canvas = document.getElementById('sim');
+    canvas.width = nx;
+    canvas.height = ny;
+    ctx = canvas.getContext('2d');
+    image = ctx.createImageData(nx, ny);
+}
 
 function draw() {
     let rhok = 0;
@@ -204,20 +212,32 @@ function addSourceTerms() {
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
-            // Add a vertical jet at bottom of the domain
-            if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
-                rho[k] = 0.05;
-                vx[k] = 0.0;
-                vy[k] = -20.0;
-                P[k] = 1.0; 
-                computeSingleConservedVariable(k);
+            if (jetActive) {
+                // Add a vertical jet at bottom of the domain
+                if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
+                    rho[k] = 0.05;
+                    vx[k] = 0.0;
+                    vy[k] = -20.0;
+                    P[k] = 1.0; 
+                    computeSingleConservedVariable(k);
+                }
+                if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
+                    rho[k] = 0.05;
+                    vx[k] = 0.0;
+                    vy[k] = 20.0;
+                    P[k] = 1.0; 
+                    computeSingleConservedVariable(k);
+                }
             }
-            if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
-                rho[k] = 0.05;
-                vx[k] = 0.0;
-                vy[k] = 20.0;
-                P[k] = 1.0; 
-                computeSingleConservedVariable(k);
+            if (windActive) {
+                // Add horizontal wind from left to right across the domain
+                if (i == 0) {
+                    rho[k] = 0.05;
+                    vx[k] = 20.0;
+                    vy[k] = 0.0;
+                    P[k] = 1.0; 
+                    computeSingleConservedVariable(k);
+                }
             }
         }
     }
@@ -344,13 +364,12 @@ function animationLoop() {
         computeTimeStep();
     }
     draw();
+    console.log(`Time: ${t.toFixed(3)}, dt: ${dt.toExponential(3)}`);
     frameId = requestAnimationFrame(animationLoop);
 }
 
 function runSimulation() {
     cancelAnimationFrame(frameId);
-    t = 0.0;
-    dt = 0.001;
     setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, uniformGravity);
     computeConservedVariables();
     draw();
@@ -358,24 +377,77 @@ function runSimulation() {
     frameId = requestAnimationFrame(animationLoop);
 }
 
-function setupProblem(problem) {
-    initialCondition = presetProblems[problem].ic;
-    sourcesActive = presetProblems[problem].sources;
-    uniformGravity = presetProblems[problem].gravity;
-    boundaryX = presetProblems[problem].boundaryX;
-    boundaryY = presetProblems[problem].boundaryY;
-    uniformGravity = presetProblems[problem].gravity;
-    rhoMin = presetProblems[problem].rhoMin;
-    rhoMax = presetProblems[problem].rhoMax;
+function initialiseSimulation(simulationConfig) {
+    nx = simulationConfig.hasOwnProperty('nx') ? simulationConfig.nx : 256;
+    ny = simulationConfig.hasOwnProperty('ny') ? simulationConfig.ny : 256;
+    dx = 1/nx;
+    solver = simulationConfig.hasOwnProperty('solver') ? simulationConfig.solver : 'hllc';
+    initialCondition = simulationConfig.hasOwnProperty('initialCondition') ? simulationConfig.initialCondition : 'rayleighTaylor';
+    sourcesActive = simulationConfig.sourcesActive;
+    sources = simulationConfig.sources;
+    jetActive = sources.includes('jet');
+    windActive = sources.includes('wind');
+    uniformGravity = simulationConfig.uniformGravity;
+    boundaryX = simulationConfig.boundaryX;
+    boundaryY = simulationConfig.boundaryY;
+    rhoMin = simulationConfig.rhoMin;
+    rhoMax = simulationConfig.rhoMax;
+    t = simulationConfig.hasOwnProperty('t') ? simulationConfig.t : 0.0;
+    courant = simulationConfig.hasOwnProperty('courant') ? simulationConfig.courant : 0.5;
+    stepsPerFrame = simulationConfig.stepsPerFrame;
+    gamma = simulationConfig.gamma;
+    logScale = simulationConfig.logScale;
+    colorMap = simulationConfig.hasOwnProperty('colorMap') ? simulationConfig.colorMap : 'ice';
+
+    initialiseGrid(nx, ny);
+    initialiseHelperFunctions(nx, ny, gridVariables, gamma);
+    computeFluxesAtFaces = initialiseSolver(helperFunctions, solver);
+
+    vx = gridVariables.vx;
+    vy = gridVariables.vy;
+    P = gridVariables.P;
+    rho = gridVariables.rho;
+    px = gridVariables.px;
+    py = gridVariables.py;
+    E = gridVariables.E;
+    drho = gridVariables.drho;
+    dpx = gridVariables.dpx;
+    dpy = gridVariables.dpy;
+    dE = gridVariables.dE;
+    drho_dx = gridVariables.drho_dx;
+    dvx_dx = gridVariables.dvx_dx;
+    dvy_dx = gridVariables.dvy_dx;
+    dP_dx = gridVariables.dP_dx;
+    drho_dy = gridVariables.drho_dy;
+    dvx_dy = gridVariables.dvx_dy;
+    dvy_dy = gridVariables.dvy_dy;
+    dP_dy = gridVariables.dP_dy;
+    rho_half = gridVariables.rho_half;
+    vx_half = gridVariables.vx_half;
+    vy_half = gridVariables.vy_half;
+    P_half = gridVariables.P_half;
+
+    index = helperFunctions.index;
+    getState = helperFunctions.getState;
+    computeSingleConservedVariable = helperFunctions.computeSingleConservedVariable;
+    computeConservedVariables = helperFunctions.computeConservedVariables;
+    updatePrimitiveVariables = helperFunctions.updatePrimitiveVariables;
+    // getSoundSpeedFromState = helperFunctions.getSoundSpeedFromState;
+    calculateSoundSpeed = helperFunctions.calculateSoundSpeed;
+    resetChangeArrays = helperFunctions.resetChangeArrays;
+    // getEFromState = helperFunctions.getEFromState;
+    // getConservedQFromState = helperFunctions.getConservedQFromState;
+
+    setupCanvas();
     applyGravity = initialiseGravity(uniformGravity, nx, ny);
     runSimulation();
 }
 
-runSimulation();
+initialiseSimulation(presetProblems['rayleighTaylor']);
 
 // interaction
 const logBox = document.getElementById('logScale');
 logBox.addEventListener('change', () => { logScale = logBox.checked; });
 
 const problemMenu = document.getElementById('problem');
-problemMenu.addEventListener('change', () => setupProblem(problemMenu.value));
+problemMenu.addEventListener('change', () => initialiseSimulation(presetProblems[problemMenu.value]));
