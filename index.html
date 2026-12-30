@@ -15,6 +15,13 @@
 	<p id="dev-label" hidden>Development version</p>
 	<p>A small 2D hydrodynamics code that runs in your browser.</p>
 	<canvas id="sim"></canvas>
+	<label><input type="checkbox" id="logScale" checked> Log scale</label>
+	<select id="problem">
+    <option value="rayleighTaylor">Rayleigh-Taylor</option>
+    <option value="kelvinHelmholtz">Kelvin-Helmholtz</option>
+    <option value="sedovBlastWave">Blast wave</option>
+    <option value="jets">Jets</option>
+	</select>
 	<script>
 		// Show the label on localhost and on the /dev/ page, but not on the live one
 		const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);

@@ -8,8 +8,11 @@ const initialConditions = {
     rayleighTaylor: setupRayleighTaylor
 };
 
+let g = 0.0; // Default value for uniform gravity
+
 // Setup initial conditions. 
-export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index) {
+export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, gravity) {
+    g = gravity; // Update the uniform gravity value
     const setupFunction = initialConditions[initialCondition];
     if (!setupFunction) {
         throw new Error("Invalid initial condition specified.");
@@ -69,11 +72,22 @@ function setupRayleighTaylor(x, y) {
     if (y > 0.5) {
         rho = 2.0;
     } else {
-        rho = 1.0;
+        rho = 0.5;
     }
     vx = 0.0;
-    vy = 0.0;
-    P = 1.0;
+    vy = 0.05 * (1 + Math.cos(16 * Math.PI * x)) * (1 + Math.cos(2 * Math.PI * (y - 0.5)));
+    P = 2.5 + g * rho * (y - 0.5);
+    if (P < 0) {
+        throw new Error(`Pressure is negative at (x=${x}, y=${y}). Check the gravity value.`);
+    }
 
     return [rho, vx, vy, P];
 }   
+
+
+export const presetProblems ={
+    rayleighTaylor:  { ic: 'rayleighTaylor',  gravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sources: false, rhoMin: 0.3,  rhoMax: 2.2 },
+    kelvinHelmholtz: { ic: 'kelvinHelmholtz', gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sources: false, rhoMin: 0.8,  rhoMax: 2.2 },
+    sedovBlastWave:  { ic: 'sedovBlastWave',  gravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sources: false, rhoMin: 0.01, rhoMax: 4 },
+    jets:            { ic: 'uniformBox',      gravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sources: true,  rhoMin: 0.01, rhoMax: 5 },
+};

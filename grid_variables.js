@@ -31,4 +31,10 @@ export function initialiseGrid(nx, ny) {
     gridVariables.dvx_dy = new Float64Array(nx * ny);
     gridVariables.dvy_dy = new Float64Array(nx * ny);
     gridVariables.dP_dy = new Float64Array(nx * ny);
+
+    // initialise half-step arrays
+    gridVariables.rho_half = new Float64Array(nx * ny);
+    gridVariables.vx_half = new Float64Array(nx * ny);
+    gridVariables.vy_half = new Float64Array(nx * ny);
+    gridVariables.P_half = new Float64Array(nx * ny);
 }

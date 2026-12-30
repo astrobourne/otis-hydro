@@ -3,15 +3,24 @@
 
 import { getColour } from './colour_maps.js';
 import { initialiseGrid, gridVariables } from './grid_variables.js';
-import { setInitialConditions } from './initial_conditions.js';
+import { setInitialConditions, presetProblems } from './initial_conditions.js';
 import { initialiseHelperFunctions, helperFunctions } from './state.js';
+import { initialiseSolver } from './solver.js';
+import { initialiseGravity } from './gravity.js';
 
 // Setup the grid resolution and cell size
 const nx = 256;
 const ny = 256;
 const dx = 1 / nx;
-const initialCondition = 'sedovBlastWave'; // Options: 'kelvinHelmholtz', 'sedovBlastWave', 'uniformBox'   
-const sourcesActive = false; // Set to true to activate source terms
+const solver = 'hllc'; // Options: 'rusanov', 'hlle', 'hllc'
+
+let problem = 'rayleighTaylor'; // Options: 'rayleighTaylor', 'kelvinHelmholtz', 'sedovBlastWave', 'jets'
+let initialCondition = presetProblems[problem].ic;
+let sourcesActive = presetProblems[problem].sources;
+let uniformGravity = presetProblems[problem].gravity;
+
+let boundaryX = presetProblems[problem].boundaryX; // Options: 'periodic', 'reflective'
+let boundaryY = presetProblems[problem].boundaryY; // Options: 'periodic', 'reflective'
 
 // initialise integration parameters
 let t = 0.0;
@@ -23,15 +32,19 @@ const stepsPerFrame = 5;
 const gamma = 5/3;
 
 // Set visualization parameters
-const rhoMin = 0.01;
-const rhoMax = 4;
-const colorMap = 'magma'; // Options: 'beagle', 'friendly'
+let rhoMin = presetProblems[problem].rhoMin;
+let rhoMax = presetProblems[problem].rhoMax;
+let logScale = true; // Set to true for logarithmic scaling of density visualization
+const colorMap = 'ice'; // Options: 'beagle', 'friendly', 'inferno', 'magma', 'viridis', 'cividis', 'ice', 'ember', 'nebula', 'blueRed'
 
 initialiseGrid(nx, ny);
 initialiseHelperFunctions(nx, ny, gridVariables, gamma);
+const  { computeFluxesAtFaces } = initialiseSolver(helperFunctions, solver);
 
-const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy } = gridVariables;
+const { vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half } = gridVariables;
 const { index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, getSoundSpeedFromState, calculateSoundSpeed, resetChangeArrays, getEFromState, getConservedQFromState } = helperFunctions;
+
+let applyGravity = initialiseGravity(uniformGravity, nx, ny);
 
 function computeTimeStep() {
     let maxV = 0.0;
@@ -56,10 +69,22 @@ const ctx = canvas.getContext('2d');
 const image = ctx.createImageData(nx, ny);
 
 function draw() {
+    let rhok = 0;
+    let rhoMinVal = 0;
+    let rhoMaxVal = 0;
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
-            let shade = (rho[k] - rhoMin) / (rhoMax - rhoMin);
+            if (logScale) {
+                rhok = Math.log10(rho[k]);
+                rhoMinVal = Math.log10(rhoMin);
+                rhoMaxVal = Math.log10(rhoMax);
+            } else {
+                rhok = rho[k];
+                rhoMinVal = rhoMin;
+                rhoMaxVal = rhoMax;
+            }
+            let shade = (rhok - rhoMinVal) / (rhoMaxVal - rhoMinVal);
             const [r, g, b] = getColour(shade, colorMap);
             const pixel_start = 4 * index(i, ny - 1 - j);
             image.data[pixel_start + 0] = r;
@@ -86,10 +111,32 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
-            const kLeft = index((i - 1 + nx) % nx, j);
-            const kRight = index((i + 1) % nx, j);
-            const kDown = index(i, (j - 1 + ny) % ny);
-            const kUp = index(i, (j + 1) % ny);
+            let kLeft = 0;
+            let kRight = 0;
+            let kDown = 0;
+            let kUp = 0;
+
+            if (boundaryX === 'reflective' && i === 0) {
+                kLeft = k;
+            } else {
+                kLeft = index((i - 1 + nx) % nx, j);
+            }
+            if (boundaryX === 'reflective' && i === nx - 1) {
+                kRight = k;
+            } else {
+                kRight = index((i + 1) % nx, j);
+            }
+
+            if (boundaryY === 'reflective' && j === 0) {
+                kDown = k;      
+            } else {
+                kDown = index(i, (j - 1 + ny) % ny);
+            }
+            if (boundaryY === 'reflective' && j === ny - 1) {
+                kUp = k;
+            } else {
+                kUp = index(i, (j + 1) % ny);
+            }
 
             // Compute the gradients
             dQuantity_dx[k] = computeLimitedSlope(quantity[kLeft], quantity[k], quantity[kRight]) / dx;
@@ -98,93 +145,55 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
     }
 }
 
-// Fluxes
-function computeFluxes(state, dim) {
-    let v1;
-    if (dim === 'x') {
-        v1 = state[1];
-    } else if (dim === 'y') {
-        v1 = state[2];
-    } else {
-        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
+function calculateHalfStepUpdates(dt) {
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            const div = dvx_dx[k] + dvy_dy[k];
+            rho_half[k] = rho[k] - dt/2 * (vx[k] * drho_dx[k] + vy[k] * drho_dy[k] + rho[k] * div);
+            vx_half[k] = vx[k] - dt/2 * (vx[k] * dvx_dx[k] + vy[k] * dvx_dy[k] + dP_dx[k] / rho[k]);
+            vy_half[k] = vy[k] - dt/2 * (vx[k] * dvy_dx[k] + vy[k] * dvy_dy[k] + dP_dy[k] / rho[k] - uniformGravity);
+            P_half[k] = P[k] - dt/2 * (vx[k] * dP_dx[k] + vy[k] * dP_dy[k] + gamma * P[k] * div);
+        }
     }
-
-    const E = getEFromState(state);
-    const flux = [
-        state[0] * v1,
-        state[0] * state[1] * v1,
-        state[0] * state[2] * v1,
-        (E + state[3]) * v1
-    ]
-    if (dim === 'x') {
-        flux[1] += state[3];
-    } else if (dim === 'y') {
-        flux[2] += state[3];
-    }
-    return flux;
 }
 
-function computeFluxesAtFaces(stateLeft, stateRight, dim) {
-    const conservedLeft = getConservedQFromState(stateLeft);
-    const conservedRight = getConservedQFromState(stateRight);  
-    let fluxLeft = [];
-    let fluxRight = [];
-    let vMax = 0;
-    fluxLeft = computeFluxes(stateLeft, dim);
-    fluxRight = computeFluxes(stateRight, dim);
-    if (dim === 'x') {
-        vMax = Math.max(Math.abs(stateLeft[1]) + getSoundSpeedFromState(stateLeft), Math.abs(stateRight[1]) + getSoundSpeedFromState(stateRight));
-    } else if (dim === 'y') {
-        vMax = Math.max(Math.abs(stateLeft[2]) + getSoundSpeedFromState(stateLeft), Math.abs(stateRight[2]) + getSoundSpeedFromState(stateRight));
-    } else {
-        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
-    }
-        const fluxFace = [
-        0.5 * (fluxLeft[0] + fluxRight[0]) - 0.5 * vMax * (conservedRight[0] - conservedLeft[0]),
-        0.5 * (fluxLeft[1] + fluxRight[1]) - 0.5 * vMax * (conservedRight[1] - conservedLeft[1]),
-        0.5 * (fluxLeft[2] + fluxRight[2]) - 0.5 * vMax * (conservedRight[2] - conservedLeft[2]),
-        0.5 * (fluxLeft[3] + fluxRight[3]) - 0.5 * vMax * (conservedRight[3] - conservedLeft[3])
-    ];
-    return fluxFace;
-}
+const stateAtFaceArrayLeft = new Float64Array(4);
+const stateAtFaceArrayRight = new Float64Array(4);
+const stateAtFaceArrayDown = new Float64Array(4);
+const stateAtFaceArrayUp = new Float64Array(4);
 
-function getStateAtFace(k, face) {
-    let rho0, vx0, vy0, P0;
-    [rho0, vx0, vy0, P0] = getState(k);
-    let rho1, vx1, vy1, P1;
-    [rho1, vx1, vy1, P1] = getState(k);
-    const div = dvx_dx[k] + dvy_dy[k];
-    rho1 -= dt/2 * (vx0 * drho_dx[k] + vy0 * drho_dy[k] + rho0 * div);
-    vx1 -= dt/2 * (vx0 * dvx_dx[k] + vy0 * dvx_dy[k] + dP_dx[k] / rho0);
-    vy1 -= dt/2 * (vx0 * dvy_dx[k] + vy0 * dvy_dy[k] + dP_dy[k] / rho0);
-    P1 -= dt/2 * (vx0 * dP_dx[k] + vy0 * dP_dy[k] + gamma * P1 * div);
+function getStateAtFace(k, face, stateOut) {
     if (face === 'left') {
-        rho1 -= 0.5 * dx * drho_dx[k];
-        vx1 -= 0.5 * dx * dvx_dx[k];
-        vy1 -= 0.5 * dx * dvy_dx[k];
-        P1 -= 0.5 * dx * dP_dx[k];
+        stateOut[0] = rho_half[k] - 0.5 * dx * drho_dx[k];
+        stateOut[1] = vx_half[k] - 0.5 * dx * dvx_dx[k];
+        stateOut[2] = vy_half[k] - 0.5 * dx * dvy_dx[k];
+        stateOut[3] = P_half[k] - 0.5 * dx * dP_dx[k];
     } else if (face === 'right') {
-        rho1 += 0.5 * dx * drho_dx[k];
-        vx1 += 0.5 * dx * dvx_dx[k];
-        vy1 += 0.5 * dx * dvy_dx[k];
-        P1 += 0.5 * dx * dP_dx[k];
+        stateOut[0] = rho_half[k] + 0.5 * dx * drho_dx[k];
+        stateOut[1] = vx_half[k] + 0.5 * dx * dvx_dx[k];
+        stateOut[2] = vy_half[k] + 0.5 * dx * dvy_dx[k];
+        stateOut[3] = P_half[k] + 0.5 * dx * dP_dx[k];
     } else if (face === 'down') {
-        rho1 -= 0.5 * dx * drho_dy[k];
-        vx1 -= 0.5 * dx * dvx_dy[k];
-        vy1 -= 0.5 * dx * dvy_dy[k];
-        P1 -= 0.5 * dx * dP_dy[k];
+        stateOut[0] = rho_half[k] - 0.5 * dx * drho_dy[k];
+        stateOut[1] = vx_half[k] - 0.5 * dx * dvx_dy[k];
+        stateOut[2] = vy_half[k] - 0.5 * dx * dvy_dy[k];
+        stateOut[3] = P_half[k] - 0.5 * dx * dP_dy[k];
     } else if (face === 'up') {
-        rho1 += 0.5 * dx * drho_dy[k];
-        vx1 += 0.5 * dx * dvx_dy[k];
-        vy1 += 0.5 * dx * dvy_dy[k];
-        P1 += 0.5 * dx * dP_dy[k];
+        stateOut[0] = rho_half[k] + 0.5 * dx * drho_dy[k];
+        stateOut[1] = vx_half[k] + 0.5 * dx * dvx_dy[k];
+        stateOut[2] = vy_half[k] + 0.5 * dx * dvy_dy[k];
+        stateOut[3] = P_half[k] + 0.5 * dx * dP_dy[k];
     } else {
         throw new Error("Invalid face specified. Use 'left', 'right', 'down', or 'up'.");
     }
-    if (!(rho1 > 0 && P1 > 0)) {
-        return getState(k);
+    if (!(stateOut[0] > 0 && stateOut[3] > 0)) {
+        const state = getState(k);
+        stateOut[0] = state[0];
+        stateOut[1] = state[1];
+        stateOut[2] = state[2];
+        stateOut[3] = state[3];
     }
-    return [rho1, vx1, vy1, P1];
 }
 
 // Integration and animation loop
@@ -196,15 +205,15 @@ function addSourceTerms() {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             // Add a vertical jet at bottom of the domain
-            if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
-                rho[k] = 0.1;
+            if (j >= ny / 2 - 2 && j < ny / 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
+                rho[k] = 0.05;
                 vx[k] = 0.0;
                 vy[k] = -20.0;
                 P[k] = 1.0; 
                 computeSingleConservedVariable(k);
             }
-            if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 5 && i < nx / 2 + 5) {
-                rho[k] = 0.1;
+            if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
+                rho[k] = 0.05;
                 vx[k] = 0.0;
                 vy[k] = 20.0;
                 P[k] = 1.0; 
@@ -214,37 +223,104 @@ function addSourceTerms() {
     }
 }
 
+const fluxX = new Float64Array(4);
+const fluxY = new Float64Array(4);
+
+function reflectBoundary(stateIn, dim, stateOut) {
+    stateOut[0] = stateIn[0]; // rho remains the same
+    stateOut[3] = stateIn[3]; // P remains the same
+    if (dim === 'x') {
+        stateOut[1] = -stateIn[1]; // vx is inverted
+        stateOut[2] = stateIn[2];  // vy remains the same
+    } else if (dim === 'y') {
+        stateOut[1] = stateIn[1];  // vx remains the same
+        stateOut[2] = -stateIn[2]; // vy is inverted
+    } else {
+        throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
+    }
+}
+
 function integrationStep() {
     computeGradients(rho, drho_dx, drho_dy);
     computeGradients(vx, dvx_dx, dvx_dy);
     computeGradients(vy, dvy_dx, dvy_dy);
     computeGradients(P, dP_dx, dP_dy);
+    calculateHalfStepUpdates(dt);
     for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
             const kRight = index((i + 1) % nx, j);
             const kUp = index(i, (j + 1) % ny);
 
-            const fluxX = computeFluxesAtFaces(getStateAtFace(k, 'right'), getStateAtFace(kRight, 'left'), 'x');
-            const fluxY = computeFluxesAtFaces(getStateAtFace(k, 'up'), getStateAtFace(kUp, 'down'), 'y');
-            
+            getStateAtFace(k, 'right', stateAtFaceArrayRight);
+
+            if (boundaryX === 'reflective' && i === nx - 1)     {
+                reflectBoundary(stateAtFaceArrayRight, 'x', stateAtFaceArrayLeft);
+            } else {
+                getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
+            }
+
+            getStateAtFace(k, 'up', stateAtFaceArrayUp);
+
+            if (boundaryY === 'reflective' && j === ny - 1) {
+                reflectBoundary(stateAtFaceArrayUp, 'y', stateAtFaceArrayDown);
+            } else {
+                getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
+            }
+
+            computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
+            computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
+
             drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
-            drho[kRight] += dt / dx * fluxX[0];
-            drho[kUp] += dt / dx * fluxY[0];
-
             dpx[k] -= dt / dx * (fluxX[1] + fluxY[1]);
-            dpx[kRight] += dt / dx * fluxX[1];
-            dpx[kUp] += dt / dx * fluxY[1];
-
             dpy[k] -= dt / dx * (fluxX[2] + fluxY[2]);
-            dpy[kRight] += dt / dx * fluxX[2];
-            dpy[kUp] += dt / dx * fluxY[2];
-
             dE[k] -= dt / dx * (fluxX[3] + fluxY[3]);
-            dE[kRight] += dt / dx * fluxX[3];
-            dE[kUp] += dt / dx * fluxY[3];
+            
+            if (boundaryX === 'reflective' && i === nx - 1) {
+                // For reflective boundary, we don't update the right ghost cell
+            } else {
+                drho[kRight] += dt / dx * fluxX[0];
+                dpx[kRight] += dt / dx * fluxX[1];
+                dpy[kRight] += dt / dx * fluxX[2];
+                dE[kRight] += dt / dx * fluxX[3];
+            }
+            
+            if (boundaryY === 'reflective' && j === ny - 1) {
+                // For reflective boundary, we don't update the top ghost cell
+            } else {
+                drho[kUp] += dt / dx * fluxY[0];
+                dpx[kUp] += dt / dx * fluxY[1];
+                dpy[kUp] += dt / dx * fluxY[2];
+                dE[kUp] += dt / dx * fluxY[3];
+            }
 		}
 	}
+    if (boundaryY === 'reflective') {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, 0);
+            getStateAtFace(k, 'down', stateAtFaceArrayDown);
+            reflectBoundary(stateAtFaceArrayDown, 'y', stateAtFaceArrayUp); // Reflective boundary: invert vy for bottom boundary
+            computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
+            
+            drho[k] += dt / dx * fluxY[0];
+            dpx[k] += dt / dx * fluxY[1];
+            dpy[k] += dt / dx * fluxY[2];
+            dE[k] += dt / dx * fluxY[3];
+        }
+    }
+    if (boundaryX === 'reflective') {
+        for (let j = 0; j < ny; j++) {
+            const k = index(0, j);
+            getStateAtFace(k, 'left', stateAtFaceArrayLeft);
+            reflectBoundary(stateAtFaceArrayLeft, 'x', stateAtFaceArrayRight); // Reflective boundary: invert vx for left boundary
+            computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
+            
+            drho[k] += dt / dx * fluxX[0];
+            dpx[k] += dt / dx * fluxX[1];
+            dpy[k] += dt / dx * fluxX[2];
+            dE[k] += dt / dx * fluxX[3];
+        }
+    }
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
@@ -255,24 +331,51 @@ function integrationStep() {
         }
     }
     addSourceTerms();
+    applyGravity(dt);
     updatePrimitiveVariables(t);
     t += dt;
     resetChangeArrays();
 }
 
+let frameId = 0;
 function animationLoop() {    
     for (let i = 0; i < stepsPerFrame; i++) {
         integrationStep();
         computeTimeStep();
     }
     draw();
-    requestAnimationFrame(animationLoop);
+    frameId = requestAnimationFrame(animationLoop);
 }
 
-// first step
-setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index);
-computeConservedVariables();
-draw();
-computeTimeStep();
-requestAnimationFrame(animationLoop);
+function runSimulation() {
+    cancelAnimationFrame(frameId);
+    t = 0.0;
+    dt = 0.001;
+    setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, uniformGravity);
+    computeConservedVariables();
+    draw();
+    computeTimeStep();
+    frameId = requestAnimationFrame(animationLoop);
+}
 
+function setupProblem(problem) {
+    initialCondition = presetProblems[problem].ic;
+    sourcesActive = presetProblems[problem].sources;
+    uniformGravity = presetProblems[problem].gravity;
+    boundaryX = presetProblems[problem].boundaryX;
+    boundaryY = presetProblems[problem].boundaryY;
+    uniformGravity = presetProblems[problem].gravity;
+    rhoMin = presetProblems[problem].rhoMin;
+    rhoMax = presetProblems[problem].rhoMax;
+    applyGravity = initialiseGravity(uniformGravity, nx, ny);
+    runSimulation();
+}
+
+runSimulation();
+
+// interaction
+const logBox = document.getElementById('logScale');
+logBox.addEventListener('change', () => { logScale = logBox.checked; });
+
+const problemMenu = document.getElementById('problem');
+problemMenu.addEventListener('change', () => setupProblem(problemMenu.value));
