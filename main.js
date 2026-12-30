@@ -1,24 +1,29 @@
 // Otis: The Interactive Simulator, https://github.com/astrobourne/otis-hydro
 // Copyright (c) 2026 Martin Bourne. MIT licence, see LICENSE.
 
-import { initialiseSimulation, queueCellUpdate } from './hydro.js';
+import { initialiseSimulation, queueCellUpdate, updateConfig } from './hydro.js';
 import { presetProblems } from './initial_conditions.js';
 
-const config = initialiseSimulation(presetProblems.droplets);
+let config = initialiseSimulation(presetProblems.droplets);
+let nx = config.nx;
+let ny = config.ny;
 
 // interaction
 const logBox = document.getElementById('logScale');
-logBox.addEventListener('change', () => { logScale= logBox.checked; });
+logBox.addEventListener('change', () => updateConfig({ logScale: logBox.checked }));    
 
 const problemMenu = document.getElementById('problem');
-problemMenu.addEventListener('change', () => initialiseSimulation(presetProblems[problemMenu.value]));
+problemMenu.addEventListener('change', () => {
+    config = initialiseSimulation(presetProblems[problemMenu.value]);
+    nx = config.nx;
+    ny = config.ny;
+});
 
 const blobRadius = 5;   // in cells, so 20 across
-const blobDensity = 500;
+const blobDensity = 8;
 const canvas = document.getElementById('sim');
 
-const nx = config.nx;
-const ny = config.ny;
+
 
 canvas.addEventListener('click', (event) => {
     const box = canvas.getBoundingClientRect();

@@ -486,3 +486,24 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     return config;
 }
 
+const liveSettings = {
+    logScale: (value) => { logScale = value; },
+    colorMap: (value) => { colorMap = value; },
+    rhoMin: (value) => { rhoMin = value; },
+    rhoMax: (value) => { rhoMax = value; },
+    stepsPerFrame: (value) => { stepsPerFrame = value; },
+    uniformGravity: (value) => {
+        uniformGravity = value;
+        applyGravity = initialiseGravity(uniformGravity, nx, ny);
+    },
+};
+
+export function updateConfig(changes) {
+    for (const [name, value] of Object.entries(changes)) {
+        if (!liveSettings[name]) {
+            console.error(`${name} can't be changed while running`);
+            continue;
+        }
+        liveSettings[name](value);
+    }
+}

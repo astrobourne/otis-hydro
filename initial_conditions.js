@@ -123,5 +123,5 @@ export const presetProblems ={
     sedovBlastWave:  { initialCondition: 'sedovBlastWave',  uniformGravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, sources: [], rhoMin: 0.01, rhoMax: 4 },
     jets:            { initialCondition: 'uniformBox',      uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5 },
     cloud:           { initialCondition: 'cloud', nx: 512, ny: 128, uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20 },
-    droplets:        { initialCondition: 'hydrostatic', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'periodic', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 20 }
+    droplets:        { initialCondition: 'hydrostatic', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 1, rhoMax: 5, logScale: false }
 };
