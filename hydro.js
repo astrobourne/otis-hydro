@@ -17,7 +17,7 @@ let solver;
 let initialCondition;
 let sourcesActive, sources, jetActive, windActive;
 let cellUpdatesActive;
-let solidBodiesActive, solidBodyColour, solidBodyLocations, solidBodyVelocities;
+let solidBodiesActive, bodies;
 let uniformGravity;
 
 let boundaryX, boundaryY;
@@ -58,7 +58,8 @@ let vx,
     vx_half,
     vy_half,
     P_half,
-    solidBodies;
+    solidBodies,
+    solidBodiesOld;
 let index,
     getState,
     computeSingleConservedVariable,
@@ -72,6 +73,15 @@ let applyGravity = initialiseGravity(uniformGravity, nx, ny);
 
 function computeTimeStep() {
     let maxV = 0.0;
+    if (solidBodiesActive) {
+        for (let l = 0; l < bodies.length; l++) {
+            const body = bodies[l];
+            const bodySpeed = Math.hypot(body.velocity[0], body.velocity[1]);
+            if (bodySpeed > maxV) {
+                maxV = bodySpeed;
+            }
+        }
+    }
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
@@ -104,9 +114,10 @@ function draw() {
             const k = index(i, j);
             if (solidBodiesActive && solidBodies[k]) {
                 const pixel_start = 4 * index(i, ny - 1 - j);
-                image.data[pixel_start + 0] = solidBodyColour[0];
-                image.data[pixel_start + 1] = solidBodyColour[1];
-                image.data[pixel_start + 2] = solidBodyColour[2];
+                const body = bodies[solidBodies[k] - 1];
+                image.data[pixel_start + 0] = body.colour[0];
+                image.data[pixel_start + 1] = body.colour[1];
+                image.data[pixel_start + 2] = body.colour[2];
                 image.data[pixel_start + 3] = 255;
                 continue; // Skip the rest of the loop for solid body cells
             }
@@ -336,20 +347,73 @@ function updateSolidBodyPositions(t) {
     if (!solidBodiesActive) {
         return;
     }
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            solidBodiesOld[k] = solidBodies[k];
+        }
+    }
     solidBodies.fill(0); // Reset solid body array before updating positions
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             const x = (i + 0.5) * dx;
             const y = (j + 0.5) * dx;
-            for (const [id, isSolid] of Object.entries(solidBodyLocations)) {
-                if (isSolid(x - solidBodyVelocities[id][0] * t, y - solidBodyVelocities[id][1] * t)) {
-                    solidBodies[k] = 1; // Mark this cell as a solid body
+            for (let l = 0; l < bodies.length; l++) {
+                const body = bodies[l];
+                if (body.isSolid(x - body.velocity[0] * t, y - body.velocity[1] * t)) {
+                    solidBodies[k] = l + 1; // Mark this cell as a solid body
                 }
             }
         }
     }
     return;
+}
+
+const neighbourOffsets = [
+    [-1, 0],
+    [1, 0],
+    [0, -1],
+    [0, 1],
+    [-1, -1],
+    [1, -1],
+    [-1, 1],
+    [1, 1],
+];
+
+function fillEmptyCellsWithNeighbouringValues() {
+    if (!solidBodiesActive) {
+        return;
+    }
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
+            if (solidBodiesOld[k] && !solidBodies[k]) {
+                // This cell was previously a solid body but is now empty
+                let rhoSum = 0;
+                let vxSum = 0;
+                let vySum = 0;
+                let PSum = 0;
+                let count = 0;
+                for (const [di, dj] of neighbourOffsets) {
+                    const kNeighbour = index(i + di, j + dj);
+                    if (!solidBodies[kNeighbour] && !solidBodiesOld[kNeighbour]) {
+                        rhoSum += rho[kNeighbour];
+                        vxSum += vx[kNeighbour] * rho[kNeighbour]; // Weight by density
+                        vySum += vy[kNeighbour] * rho[kNeighbour]; // Weight by density
+                        PSum += P[kNeighbour] & rho[kNeighbour]; // Weight by density
+                    }
+                }
+                if (count > 0) {
+                    rho[k] = rhoSum / count;
+                    vx[k] = vxSum / rhoSum; // Normalize by total density
+                    vy[k] = vySum / rhoSum; // Normalize by total density
+                    P[k] = PSum / rhoSum; // Normalize by total density
+                    computeSingleConservedVariable(k);
+                }
+            }
+        }
+    }
 }
 
 const fluxX = new Float64Array(4);
@@ -390,7 +454,7 @@ function integrationStep() {
                     stateAtFaceArrayRight,
                     'x',
                     stateAtFaceArrayLeft,
-                    solidBodyVelocities[solidBodies[kRight]][0],
+                    bodies[solidBodies[kRight] - 1].velocity[0],
                 );
             } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kRight]) {
                 getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
@@ -398,7 +462,7 @@ function integrationStep() {
                     stateAtFaceArrayLeft,
                     'x',
                     stateAtFaceArrayRight,
-                    solidBodyVelocities[solidBodies[k]][0],
+                    bodies[solidBodies[k] - 1].velocity[0],
                 );
             } else {
                 getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
@@ -413,7 +477,7 @@ function integrationStep() {
                     stateAtFaceArrayUp,
                     'y',
                     stateAtFaceArrayDown,
-                    solidBodyVelocities[solidBodies[kUp]][1],
+                    bodies[solidBodies[kUp] - 1].velocity[1],
                 );
             } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kUp]) {
                 getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
@@ -421,7 +485,7 @@ function integrationStep() {
                     stateAtFaceArrayDown,
                     'y',
                     stateAtFaceArrayUp,
-                    solidBodyVelocities[solidBodies[k]][1],
+                    bodies[solidBodies[k] - 1].velocity[1],
                 );
             } else {
                 getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
@@ -499,6 +563,7 @@ function integrationStep() {
     applyGravity(dt);
     updateSolidBodyPositions(t);
     updatePrimitiveVariables(t);
+    fillEmptyCellsWithNeighbouringValues();
     t += dt;
     resetChangeArrays();
 }
@@ -538,9 +603,7 @@ const defaultConfig = {
     sourcesActive: false,
     sources: [],
     solidBodiesActive: false,
-    solidBodyLocations: {},
-    solidBodyVelocities: {},
-    solidBodyColour: [0, 0, 0],
+    bodies: [],
     cellUpdatesActive: false,
     rhoMin: 0.01,
     rhoMax: 5,
@@ -560,9 +623,7 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     jetActive = sources.includes('jet');
     windActive = sources.includes('wind');
     solidBodiesActive = config.solidBodiesActive;
-    solidBodyLocations = config.solidBodyLocations;
-    solidBodyVelocities = config.solidBodyVelocities;
-    solidBodyColour = config.solidBodyColour;
+    bodies = config.bodies;
     cellUpdatesActive = config.cellUpdatesActive;
     uniformGravity = config.uniformGravity;
     boundaryX = config.boundaryX;
@@ -604,6 +665,7 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     vy_half = gridVariables.vy_half;
     P_half = gridVariables.P_half;
     solidBodies = gridVariables.solidBodies;
+    solidBodiesOld = gridVariables.solidBodiesOld;
 
     index = helperFunctions.index;
     getState = helperFunctions.getState;

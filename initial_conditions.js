@@ -28,9 +28,13 @@ export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables
             const y = (j + 0.5) * dx;
             [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
             if (config.solidBodiesActive) {
-                for (const [id, isSolid] of Object.entries(config.solidBodyLocations)) {
-                    if (isSolid(x, y)) {
-                        solidBodies[k] = id; // Mark this cell as a solid body
+                for (let l = 0; l < config.bodies.length; l++) {
+                    const body = config.bodies[l];
+                    if (body.isSolid(x, y)) {
+                        solidBodies[k] = l + 1; // Mark this cell as a solid body
+                        rho[k] = rho[k] / 1000; // Set density to small value for solid body cells
+                        vx[k] = 0.0; // Set velocity to zero for solid body cells
+                        vy[k] = 0.0;
                     }
                 }
             }
@@ -234,11 +238,13 @@ export const presetProblems = {
         //sourcesActive: true,
         //sources: ['wind'],
         solidBodiesActive: true,
-        solidBodyLocations: { 1: (x, y) => Math.hypot(x - 0.15, y - 0.5) < 0.1 },
-        solidBodyVelocities: {
-            1: [5, 0],
-        },
-        solidBodyColour: [255, 0, 0],
+        bodies: [
+            {
+                isSolid: (x, y) => Math.hypot(x - 0.15, y - 0.5) < 0.05,
+                velocity: [10, 0],
+                colour: [255, 0, 0],
+            },
+        ],
         rhoMin: 0.01,
         rhoMax: 1,
         ICParams: { vx: 0.0, rho: 0.05 },

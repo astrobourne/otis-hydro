@@ -40,4 +40,5 @@ export function initialiseGrid(nx, ny) {
 
     // initialise solid body arrays
     gridVariables.solidBodies = new Uint8Array(nx * ny).fill(0);
+    gridVariables.solidBodiesOld = new Uint8Array(nx * ny).fill(0);
 }
