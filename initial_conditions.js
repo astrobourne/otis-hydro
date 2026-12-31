@@ -20,13 +20,16 @@ export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables
     if (!setupFunction) {
         throw new Error("Invalid initial condition specified.");
     }
-    const { rho, vx, vy, P } = gridVariables;
+    const { rho, vx, vy, P, solidBodies } = gridVariables;
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
 			const x = (i + 0.5) * dx;
 			const y = (j + 0.5) * dx;
-          [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
+            [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
+            if (config.solidBodiesActive && config.isSolid && config.isSolid(x, y)) {
+                solidBodies[k] = 1; // Mark this cell as a solid body
+            }
 		}
 	}
 }
@@ -62,10 +65,11 @@ function setupSedovBlastWave(x, y) {
 }
 
 function setupUniformBox(x, y) {
-    let rho = 1.0;
-    let vx = 0.0;
-    let vy = 0.0;
-    let P = 1.0;
+    const { ICParams } = config;
+    let rho = ICParams.hasOwnProperty('rho') ? ICParams.rho : 1.0;
+    let vx = ICParams.hasOwnProperty('vx') ? ICParams.vx : 0.0;
+    let vy = ICParams.hasOwnProperty('vy') ? ICParams.vy : 0.0;
+    let P = ICParams.hasOwnProperty('P') ? ICParams.P : 1.0;
 
     return [rho, vx, vy, P];
 }
@@ -133,8 +137,6 @@ function setupCloud(x, y) {
     return [rho, vx, vy, P];
 }   
 
-
-
 export const presetProblems ={
     rayleighTaylor:  { initialCondition: 'rayleighTaylor',  uniformGravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.3,  rhoMax: 2.2, description: 'Rayleigh-Taylor instability: a dense fluid on top of a lighter fluid in a gravitational field.' },
     kelvinHelmholtz: { initialCondition: 'kelvinHelmholtz', uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.8,  rhoMax: 2.2, description: 'Kelvin-Helmholtz instability: two fluids with different densities moving at different velocities.' },
@@ -142,5 +144,6 @@ export const presetProblems ={
     jets:            { initialCondition: 'uniformBox',      uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5, description: 'Jets: a uniform medium with a jet source in the centre, with periodic boundaries.' },
     cloud:           { initialCondition: 'cloud', nx: 512, ny: 128, uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20, description: 'Cloud: a dense cloud in a uniform medium with a wind source and periodic boundaries.' },
     droplets:        { initialCondition: 'hydrostatic', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 5, logScale: false , description: 'Droplets: a hydrostatic atmosphere with reflective boundaries. Click to add droplets of fluid, add more mass by clicking the same spot multiple times.' },
-    splash:          { initialCondition: 'splitAtmosphere', nx: 148, ny: 148, uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 5, logScale: true, description: 'Splash: a hydrostatic atmosphere with a low density fluid sat ontop of a denser fluid, with reflective boundaries. Click to add droplets of fluid, add more mass by clicking the same spot multiple times.' }
+    splash:          { initialCondition: 'splitAtmosphere', nx: 148, ny: 148, uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 5, logScale: true, description: 'Splash: a hydrostatic atmosphere with a low density fluid sat ontop of a denser fluid, with reflective boundaries. Click to add droplets of fluid, add more mass by clicking the same spot multiple times.' },
+    solidBody:       { initialCondition: 'uniformBox', uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], solidBodiesActive: true, isSolid: (x, y) => Math.hypot(x - 0.5, y - 0.5) < 0.1,rhoMin: 0.01, rhoMax: 1, ICParams: {vx: 20.0, rho: 0.05}, description: 'ToDo'},
 };

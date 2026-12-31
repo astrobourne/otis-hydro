@@ -20,6 +20,7 @@ let sources;
 let jetActive;
 let windActive;
 let cellUpdatesActive;
+let solidBodiesActive;
 let uniformGravity;
 
 let boundaryX; // Options: 'periodic', 'reflective'
@@ -41,7 +42,7 @@ let logScale;
 let colorMap;
 let computeFluxesAtFaces;
 
-let vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half;
+let vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half, solidBodies, solidBodiesVx, solidBodiesVy;
 let index, getState, computeSingleConservedVariable, computeConservedVariables, updateSinglePrimitiveVariable, updatePrimitiveVariables, calculateSoundSpeed, resetChangeArrays;
 
 let applyGravity = initialiseGravity(uniformGravity, nx, ny);
@@ -139,6 +140,21 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
                 kUp = k;
             } else {
                 kUp = index(i, (j + 1) % ny);
+            }
+
+            if (solidBodiesActive){
+                if (solidBodies[kLeft]) {
+                    kLeft = k;
+                }
+                if (solidBodies[kRight]) {
+                    kRight = k;
+                }
+                if (solidBodies[kDown]) {
+                    kDown = k;
+                }
+                if (solidBodies[kUp]) {
+                    kUp = k;
+                }
             }
 
             // Compute the gradients
@@ -314,16 +330,20 @@ function integrationStep() {
 
             getStateAtFace(k, 'right', stateAtFaceArrayRight);
 
-            if (boundaryX === 'reflective' && i === nx - 1)     {
+            if ((boundaryX === 'reflective' && i === nx - 1) || (solidBodiesActive && solidBodies[kRight] && !solidBodies[k])) {
                 reflectBoundary(stateAtFaceArrayRight, 'x', stateAtFaceArrayLeft);
+            } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kRight]) {
+                reflectBoundary(stateAtFaceArrayLeft, 'x', stateAtFaceArrayRight);
             } else {
                 getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
             }
 
             getStateAtFace(k, 'up', stateAtFaceArrayUp);
 
-            if (boundaryY === 'reflective' && j === ny - 1) {
+            if ((boundaryY === 'reflective' && j === ny - 1) || (solidBodiesActive && solidBodies[kUp] && !solidBodies[k])) {
                 reflectBoundary(stateAtFaceArrayUp, 'y', stateAtFaceArrayDown);
+            } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kUp]) {
+                reflectBoundary(stateAtFaceArrayDown, 'y', stateAtFaceArrayUp);
             } else {
                 getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
             }
@@ -331,12 +351,17 @@ function integrationStep() {
             computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
             computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
 
-            drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
-            dpx[k] -= dt / dx * (fluxX[1] + fluxY[1]);
-            dpy[k] -= dt / dx * (fluxX[2] + fluxY[2]);
-            dE[k] -= dt / dx * (fluxX[3] + fluxY[3]);
-            
-            if (boundaryX === 'reflective' && i === nx - 1) {
+            if (solidBodiesActive && solidBodies[k]) {
+                // If the current cell is a solid body, we don't update it
+            } else {
+                // Update the current cell based on fluxes
+                drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
+                dpx[k] -= dt / dx * (fluxX[1] + fluxY[1]);
+                dpy[k] -= dt / dx * (fluxX[2] + fluxY[2]);
+                dE[k] -= dt / dx * (fluxX[3] + fluxY[3]);
+            }
+
+            if ((boundaryX === 'reflective' && i === nx - 1) || (solidBodiesActive && solidBodies[kRight])) {
                 // For reflective boundary, we don't update the right ghost cell
             } else {
                 drho[kRight] += dt / dx * fluxX[0];
@@ -345,7 +370,7 @@ function integrationStep() {
                 dE[kRight] += dt / dx * fluxX[3];
             }
             
-            if (boundaryY === 'reflective' && j === ny - 1) {
+            if ((boundaryY === 'reflective' && j === ny - 1) || (solidBodiesActive && solidBodies[kUp])) {
                 // For reflective boundary, we don't update the top ghost cell
             } else {
                 drho[kUp] += dt / dx * fluxY[0];
@@ -418,10 +443,10 @@ function runSimulation() {
 }
 
 const defaultConfig = {
-    nx: 192, ny: 192, solver: 'hllc', courant: 0.5, gamma: 5/3, stepsPerFrame: 5,
-    initialCondition: 'uniformBox', uniformGravity: 0,
+    nx: 192, ny: 192, solver: 'hllc', t: 0.0, courant: 0.5, gamma: 5/3, stepsPerFrame: 5,
+    initialCondition: 'uniformBox', ICParams: {}, uniformGravity: 0,
     boundaryX: 'periodic', boundaryY: 'periodic',
-    sourcesActive: false, sources: [], cellUpdatesActive: false,
+    sourcesActive: false, sources: [], solidBodiesActive: false, cellUpdatesActive: false,
     rhoMin: 0.01, rhoMax: 5, logScale: true, colorMap: 'ice',
 };
 
@@ -436,18 +461,19 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     sources = config.sources;
     jetActive = sources.includes('jet');
     windActive = sources.includes('wind');
+    solidBodiesActive = config.solidBodiesActive;
     cellUpdatesActive = config.cellUpdatesActive;
     uniformGravity = config.uniformGravity;
     boundaryX = config.boundaryX;
     boundaryY = config.boundaryY;
     rhoMin = config.rhoMin;
     rhoMax = config.rhoMax;
-    t = config.t !== undefined ? config.t : 0.0;
-    courant = config.courant !== undefined ? config.courant : 0.5;
-    stepsPerFrame = config.stepsPerFrame !== undefined ? config.stepsPerFrame : 5;
-    gamma = config.gamma !== undefined ? config.gamma : 5/3;
-    logScale = config.logScale !== undefined ? config.logScale : true;
-    colorMap = config.colorMap !== undefined ? config.colorMap : 'ice';
+    t = config.t;
+    courant = config.courant;
+    stepsPerFrame = config.stepsPerFrame;
+    gamma = config.gamma;
+    logScale = config.logScale;
+    colorMap = config.colorMap;
 
     initialiseGrid(nx, ny);
     initialiseHelperFunctions(nx, ny, gridVariables, gamma);
@@ -476,6 +502,9 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     vx_half = gridVariables.vx_half;
     vy_half = gridVariables.vy_half;
     P_half = gridVariables.P_half;
+    solidBodies = gridVariables.solidBodies;
+    solidBodiesVx = gridVariables.solidBodiesVx;
+    solidBodiesVy = gridVariables.solidBodiesVy;
 
     index = helperFunctions.index;
     getState = helperFunctions.getState;
