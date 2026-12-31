@@ -21,6 +21,7 @@ let jetActive;
 let windActive;
 let cellUpdatesActive;
 let solidBodiesActive;
+let solidBodyColour;
 let uniformGravity;
 
 let boundaryX; // Options: 'periodic', 'reflective'
@@ -79,6 +80,14 @@ function draw() {
 	for (let j = 0; j < ny; j++) {
 		for (let i = 0; i < nx; i++) {
 			const k = index(i, j);
+            if (solidBodiesActive && solidBodies[k]) {
+                const pixel_start = 4 * index(i, ny - 1 - j);
+                image.data[pixel_start + 0] = solidBodyColour[0];
+                image.data[pixel_start + 1] = solidBodyColour[1];
+                image.data[pixel_start + 2] = solidBodyColour[2];
+                image.data[pixel_start + 3] = 255;
+                continue; // Skip the rest of the loop for solid body cells
+            }
             if (logScale) {
                 rhok = Math.log10(rho[k]);
                 rhoMinVal = Math.log10(rhoMin);
@@ -448,7 +457,7 @@ const defaultConfig = {
     nx: 192, ny: 192, solver: 'hllc', t: 0.0, courant: 0.5, gamma: 5/3, stepsPerFrame: 5,
     initialCondition: 'uniformBox', ICParams: {}, uniformGravity: 0,
     boundaryX: 'periodic', boundaryY: 'periodic',
-    sourcesActive: false, sources: [], solidBodiesActive: false, cellUpdatesActive: false,
+    sourcesActive: false, sources: [], solidBodiesActive: false, solidBodyColour: [0, 0, 0], cellUpdatesActive: false,
     rhoMin: 0.01, rhoMax: 5, logScale: true, colorMap: 'ice',
 };
 
@@ -464,6 +473,7 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     jetActive = sources.includes('jet');
     windActive = sources.includes('wind');
     solidBodiesActive = config.solidBodiesActive;
+    solidBodyColour = config.solidBodyColour;
     cellUpdatesActive = config.cellUpdatesActive;
     uniformGravity = config.uniformGravity;
     boundaryX = config.boundaryX;
