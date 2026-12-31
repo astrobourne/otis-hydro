@@ -17,12 +17,10 @@ problemMenu.addEventListener('change', () => {
     config = initialiseSimulation(presetProblems[problemMenu.value]);
     nx = config.nx;
     ny = config.ny;
-    if (config.logScale) {
-        logBox.checked = true;
-    }
+    logBox.checked = config.logScale;
 });
 
-const blobRadius = 5;
+const blobRadius = Math.floor(0.025 * nx);
 const blobMass = 5.0;
 const canvas = document.getElementById('sim');
 
