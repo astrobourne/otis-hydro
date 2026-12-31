@@ -15,21 +15,15 @@ let dx;
 let solver;
 
 let initialCondition;
-let sourcesActive;
-let sources;
-let jetActive;
-let windActive;
+let sourcesActive, sources, jetActive, windActive;
 let cellUpdatesActive;
-let solidBodiesActive;
-let solidBodyColour;
+let solidBodiesActive, solidBodyColour;
 let uniformGravity;
 
-let boundaryX; // Options: 'periodic', 'reflective'
-let boundaryY; // Options: 'periodic', 'reflective'
+let boundaryX, boundaryY; 
 
 // initialise integration parameters
-let t = 0.0;
-let dt = 0.001;
+let t, dt;
 let courant = 0.5;
 let stepsPerFrame = 5;
 
@@ -37,12 +31,10 @@ let stepsPerFrame = 5;
 let gamma = 5/3;
 
 // Set visualization parameters
-let rhoMin;
-let rhoMax;
-let logScale;
+let rhoMin, rhoMax, logScale;
 let colorMap;
-let computeFluxesAtFaces;
 
+let computeFluxesAtFaces;
 let vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half, solidBodies, solidBodiesVx, solidBodiesVy;
 let index, getState, computeSingleConservedVariable, computeConservedVariables, updateSinglePrimitiveVariable, updatePrimitiveVariables, calculateSoundSpeed, resetChangeArrays;
 
