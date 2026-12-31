@@ -32,7 +32,6 @@ export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables
                     const body = config.bodies[l];
                     if (body.isSolid(x, y)) {
                         solidBodies[k] = l + 1; // Mark this cell as a solid body
-                        rho[k] = rho[k] / 1000; // Set density to small value for solid body cells
                         vx[k] = 0.0; // Set velocity to zero for solid body cells
                         vy[k] = 0.0;
                     }
@@ -241,7 +240,7 @@ export const presetProblems = {
         bodies: [
             {
                 isSolid: (x, y) => Math.hypot(x - 0.15, y - 0.5) < 0.05,
-                velocity: [10, 0],
+                velocity: [100, 0],
                 colour: [255, 0, 0],
             },
         ],

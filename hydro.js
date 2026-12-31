@@ -85,6 +85,7 @@ function computeTimeStep() {
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
+            if (solidBodiesActive && solidBodies[k]) continue;
             const c_s = calculateSoundSpeed(k);
             const v = Math.sqrt(vx[k] * vx[k] + vy[k] * vy[k]) + c_s;
             if (v > maxV) {
@@ -347,6 +348,8 @@ function updateSolidBodyPositions(dt) {
     if (!solidBodiesActive) {
         return;
     }
+    const Lx = nx * dx; // width of the box, put these two above the loops
+    const Ly = ny * dx;
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
@@ -354,6 +357,10 @@ function updateSolidBodyPositions(dt) {
         }
     }
     solidBodies.fill(0); // Reset solid body array before updating positions
+    for (const body of bodies) {
+        body.distance[0] += body.velocity[0] * dt;
+        body.distance[1] += body.velocity[1] * dt;
+    }
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
@@ -361,10 +368,12 @@ function updateSolidBodyPositions(dt) {
             const y = (j + 0.5) * dx;
             for (let l = 0; l < bodies.length; l++) {
                 const body = bodies[l];
-                body.distance[0] += body.velocity[0] * dt;
-                body.distance[1] += body.velocity[1] * dt;
-                if (body.isSolid(x - body.distance[0], y - body.distance[1])) {
-                    solidBodies[k] = l + 1; // Mark this cell as a solid body
+                let xBody = x - body.distance[0];
+                let yBody = y - body.distance[1];
+                if (boundaryX === 'periodic') xBody = ((xBody % Lx) + Lx) % Lx;
+                if (boundaryY === 'periodic') yBody = ((yBody % Ly) + Ly) % Ly;
+                if (body.isSolid(xBody, yBody)) {
+                    solidBodies[k] = l + 1;
                 }
             }
         }
@@ -398,12 +407,19 @@ function fillEmptyCellsWithNeighbouringValues() {
                 let PSum = 0;
                 let count = 0;
                 for (const [di, dj] of neighbourOffsets) {
-                    const kNeighbour = index(i + di, j + dj);
+                    let Di = i + di;
+                    let Dj = j + dj;
+                    if (boundaryX === 'reflective' && (Di < 0 || Di >= nx)) continue;
+                    if (boundaryY === 'reflective' && (Dj < 0 || Dj >= ny)) continue;
+                    Di = (Di + nx) % nx;
+                    Dj = (Dj + ny) % ny;
+                    const kNeighbour = index(Di, Dj);
                     if (!solidBodies[kNeighbour] && !solidBodiesOld[kNeighbour]) {
                         rhoSum += rho[kNeighbour];
                         vxSum += vx[kNeighbour] * rho[kNeighbour]; // Weight by density
                         vySum += vy[kNeighbour] * rho[kNeighbour]; // Weight by density
-                        PSum += P[kNeighbour] & rho[kNeighbour]; // Weight by density
+                        PSum += P[kNeighbour] * rho[kNeighbour]; // Weight by density
+                        count += 1;
                     }
                 }
                 if (count > 0) {
