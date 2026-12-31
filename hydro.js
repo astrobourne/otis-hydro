@@ -20,7 +20,7 @@ let cellUpdatesActive;
 let solidBodiesActive, solidBodyColour;
 let uniformGravity;
 
-let boundaryX, boundaryY; 
+let boundaryX, boundaryY;
 
 // initialise integration parameters
 let t, dt;
@@ -28,15 +28,47 @@ let courant = 0.5;
 let stepsPerFrame = 5;
 
 // Set physical constants
-let gamma = 5/3;
+let gamma = 5 / 3;
 
 // Set visualization parameters
 let rhoMin, rhoMax, logScale;
 let colorMap;
 
 let computeFluxesAtFaces;
-let vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half, solidBodies, solidBodiesVx, solidBodiesVy;
-let index, getState, computeSingleConservedVariable, computeConservedVariables, updateSinglePrimitiveVariable, updatePrimitiveVariables, calculateSoundSpeed, resetChangeArrays;
+let vx,
+    vy,
+    P,
+    rho,
+    px,
+    py,
+    E,
+    drho,
+    dpx,
+    dpy,
+    dE,
+    drho_dx,
+    dvx_dx,
+    dvy_dx,
+    dP_dx,
+    drho_dy,
+    dvx_dy,
+    dvy_dy,
+    dP_dy,
+    rho_half,
+    vx_half,
+    vy_half,
+    P_half,
+    solidBodies,
+    solidBodiesVx,
+    solidBodiesVy;
+let index,
+    getState,
+    computeSingleConservedVariable,
+    computeConservedVariables,
+    updateSinglePrimitiveVariable,
+    updatePrimitiveVariables,
+    calculateSoundSpeed,
+    resetChangeArrays;
 
 let applyGravity = initialiseGravity(uniformGravity, nx, ny);
 
@@ -52,7 +84,7 @@ function computeTimeStep() {
             }
         }
     }
-    dt = courant * dx / maxV;
+    dt = (courant * dx) / maxV;
 }
 
 let canvas, ctx, image;
@@ -69,9 +101,9 @@ function draw() {
     let rhok = 0;
     let rhoMinVal = 0;
     let rhoMaxVal = 0;
-	for (let j = 0; j < ny; j++) {
-		for (let i = 0; i < nx; i++) {
-			const k = index(i, j);
+    for (let j = 0; j < ny; j++) {
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
             if (solidBodiesActive && solidBodies[k]) {
                 const pixel_start = 4 * index(i, ny - 1 - j);
                 image.data[pixel_start + 0] = solidBodyColour[0];
@@ -96,10 +128,10 @@ function draw() {
             image.data[pixel_start + 1] = g;
             image.data[pixel_start + 2] = b;
             image.data[pixel_start + 3] = 255;
-		}
-	}
+        }
+    }
 
-	ctx.putImageData(image, 0, 0);
+    ctx.putImageData(image, 0, 0);
 }
 
 // Gradients
@@ -133,7 +165,7 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
             }
 
             if (boundaryY === 'reflective' && j === 0) {
-                kDown = k;      
+                kDown = k;
             } else {
                 kDown = index(i, (j - 1 + ny) % ny);
             }
@@ -143,7 +175,7 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
                 kUp = index(i, (j + 1) % ny);
             }
 
-            if (solidBodiesActive){
+            if (solidBodiesActive) {
                 if (solidBodies[kLeft]) {
                     kLeft = k;
                 }
@@ -159,7 +191,8 @@ function computeGradients(quantity, dQuantity_dx, dQuantity_dy) {
             }
 
             // Compute the gradients
-            dQuantity_dx[k] = computeLimitedSlope(quantity[kLeft], quantity[k], quantity[kRight]) / dx;
+            dQuantity_dx[k] =
+                computeLimitedSlope(quantity[kLeft], quantity[k], quantity[kRight]) / dx;
             dQuantity_dy[k] = computeLimitedSlope(quantity[kDown], quantity[k], quantity[kUp]) / dx;
         }
     }
@@ -170,10 +203,16 @@ function calculateHalfStepUpdates(dt) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             const div = dvx_dx[k] + dvy_dy[k];
-            rho_half[k] = rho[k] - dt/2 * (vx[k] * drho_dx[k] + vy[k] * drho_dy[k] + rho[k] * div);
-            vx_half[k] = vx[k] - dt/2 * (vx[k] * dvx_dx[k] + vy[k] * dvx_dy[k] + dP_dx[k] / rho[k]);
-            vy_half[k] = vy[k] - dt/2 * (vx[k] * dvy_dx[k] + vy[k] * dvy_dy[k] + dP_dy[k] / rho[k] - uniformGravity);
-            P_half[k] = P[k] - dt/2 * (vx[k] * dP_dx[k] + vy[k] * dP_dy[k] + gamma * P[k] * div);
+            rho_half[k] =
+                rho[k] - (dt / 2) * (vx[k] * drho_dx[k] + vy[k] * drho_dy[k] + rho[k] * div);
+            vx_half[k] =
+                vx[k] - (dt / 2) * (vx[k] * dvx_dx[k] + vy[k] * dvx_dy[k] + dP_dx[k] / rho[k]);
+            vy_half[k] =
+                vy[k] -
+                (dt / 2) *
+                    (vx[k] * dvy_dx[k] + vy[k] * dvy_dy[k] + dP_dy[k] / rho[k] - uniformGravity);
+            P_half[k] =
+                P[k] - (dt / 2) * (vx[k] * dP_dx[k] + vy[k] * dP_dy[k] + gamma * P[k] * div);
         }
     }
 }
@@ -221,7 +260,7 @@ function getStateAtFace(k, face, stateOut) {
 const cellUpdates = [];
 
 export function queueCellUpdate(i, j, property, value) {
-    if (!cellUpdatesActive) return;   // top of queueCellUpdate
+    if (!cellUpdatesActive) return; // top of queueCellUpdate
     if (i < 0 || i >= nx || j < 0 || j >= ny) {
         console.error(`Invalid cell indices: i=${i}, j=${j}`);
         return;
@@ -235,7 +274,7 @@ function applyCellUpdates() {
     }
     for (const update of cellUpdates) {
         const { i, j, property, value } = update;
-        const k = index(i, j); 
+        const k = index(i, j);
         switch (property) {
             case 'rho':
                 rho[k] = value;
@@ -275,14 +314,14 @@ function addSourceTerms() {
                     rho[k] = 0.05;
                     vx[k] = 0.0;
                     vy[k] = -20.0;
-                    P[k] = 1.0; 
+                    P[k] = 1.0;
                     computeSingleConservedVariable(k);
                 }
                 if (j >= ny / 2 && j < ny / 2 + 2 && i > nx / 2 - 3 && i < nx / 2 + 3) {
                     rho[k] = 0.05;
                     vx[k] = 0.0;
                     vy[k] = 20.0;
-                    P[k] = 1.0; 
+                    P[k] = 1.0;
                     computeSingleConservedVariable(k);
                 }
             }
@@ -292,7 +331,7 @@ function addSourceTerms() {
                     rho[k] = 0.05;
                     vx[k] = 20.0;
                     vy[k] = 0.0;
-                    P[k] = 1.0; 
+                    P[k] = 1.0;
                     computeSingleConservedVariable(k);
                 }
             }
@@ -308,9 +347,9 @@ function reflectBoundary(stateIn, dim, stateOut) {
     stateOut[3] = stateIn[3]; // P remains the same
     if (dim === 'x') {
         stateOut[1] = -stateIn[1]; // vx is inverted
-        stateOut[2] = stateIn[2];  // vy remains the same
+        stateOut[2] = stateIn[2]; // vy remains the same
     } else if (dim === 'y') {
-        stateOut[1] = stateIn[1];  // vx remains the same
+        stateOut[1] = stateIn[1]; // vx remains the same
         stateOut[2] = -stateIn[2]; // vy is inverted
     } else {
         throw new Error("Invalid dimension specified. Use 'x' or 'y'.");
@@ -324,14 +363,17 @@ function integrationStep() {
     computeGradients(P, dP_dx, dP_dy);
     calculateHalfStepUpdates(dt);
     for (let j = 0; j < ny; j++) {
-		for (let i = 0; i < nx; i++) {
-			const k = index(i, j);
+        for (let i = 0; i < nx; i++) {
+            const k = index(i, j);
             const kRight = index((i + 1) % nx, j);
             const kUp = index(i, (j + 1) % ny);
 
             getStateAtFace(k, 'right', stateAtFaceArrayRight);
 
-            if ((boundaryX === 'reflective' && i === nx - 1) || (solidBodiesActive && solidBodies[kRight] && !solidBodies[k])) {
+            if (
+                (boundaryX === 'reflective' && i === nx - 1) ||
+                (solidBodiesActive && solidBodies[kRight] && !solidBodies[k])
+            ) {
                 reflectBoundary(stateAtFaceArrayRight, 'x', stateAtFaceArrayLeft);
             } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kRight]) {
                 getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
@@ -342,7 +384,10 @@ function integrationStep() {
 
             getStateAtFace(k, 'up', stateAtFaceArrayUp);
 
-            if ((boundaryY === 'reflective' && j === ny - 1) || (solidBodiesActive && solidBodies[kUp] && !solidBodies[k])) {
+            if (
+                (boundaryY === 'reflective' && j === ny - 1) ||
+                (solidBodiesActive && solidBodies[kUp] && !solidBodies[k])
+            ) {
                 reflectBoundary(stateAtFaceArrayUp, 'y', stateAtFaceArrayDown);
             } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kUp]) {
                 getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
@@ -358,42 +403,48 @@ function integrationStep() {
                 // If the current cell is a solid body, we don't update it
             } else {
                 // Update the current cell based on fluxes
-                drho[k] -= dt / dx * (fluxX[0] + fluxY[0]);
-                dpx[k] -= dt / dx * (fluxX[1] + fluxY[1]);
-                dpy[k] -= dt / dx * (fluxX[2] + fluxY[2]);
-                dE[k] -= dt / dx * (fluxX[3] + fluxY[3]);
+                drho[k] -= (dt / dx) * (fluxX[0] + fluxY[0]);
+                dpx[k] -= (dt / dx) * (fluxX[1] + fluxY[1]);
+                dpy[k] -= (dt / dx) * (fluxX[2] + fluxY[2]);
+                dE[k] -= (dt / dx) * (fluxX[3] + fluxY[3]);
             }
 
-            if ((boundaryX === 'reflective' && i === nx - 1) || (solidBodiesActive && solidBodies[kRight])) {
+            if (
+                (boundaryX === 'reflective' && i === nx - 1) ||
+                (solidBodiesActive && solidBodies[kRight])
+            ) {
                 // For reflective boundary, we don't update the right ghost cell
             } else {
-                drho[kRight] += dt / dx * fluxX[0];
-                dpx[kRight] += dt / dx * fluxX[1];
-                dpy[kRight] += dt / dx * fluxX[2];
-                dE[kRight] += dt / dx * fluxX[3];
+                drho[kRight] += (dt / dx) * fluxX[0];
+                dpx[kRight] += (dt / dx) * fluxX[1];
+                dpy[kRight] += (dt / dx) * fluxX[2];
+                dE[kRight] += (dt / dx) * fluxX[3];
             }
-            
-            if ((boundaryY === 'reflective' && j === ny - 1) || (solidBodiesActive && solidBodies[kUp])) {
+
+            if (
+                (boundaryY === 'reflective' && j === ny - 1) ||
+                (solidBodiesActive && solidBodies[kUp])
+            ) {
                 // For reflective boundary, we don't update the top ghost cell
             } else {
-                drho[kUp] += dt / dx * fluxY[0];
-                dpx[kUp] += dt / dx * fluxY[1];
-                dpy[kUp] += dt / dx * fluxY[2];
-                dE[kUp] += dt / dx * fluxY[3];
+                drho[kUp] += (dt / dx) * fluxY[0];
+                dpx[kUp] += (dt / dx) * fluxY[1];
+                dpy[kUp] += (dt / dx) * fluxY[2];
+                dE[kUp] += (dt / dx) * fluxY[3];
             }
-		}
-	}
+        }
+    }
     if (boundaryY === 'reflective') {
         for (let i = 0; i < nx; i++) {
             const k = index(i, 0);
             getStateAtFace(k, 'down', stateAtFaceArrayDown);
             reflectBoundary(stateAtFaceArrayDown, 'y', stateAtFaceArrayUp); // Reflective boundary: invert vy for bottom boundary
             computeFluxesAtFaces(stateAtFaceArrayUp, stateAtFaceArrayDown, 'y', fluxY);
-            
-            drho[k] += dt / dx * fluxY[0];
-            dpx[k] += dt / dx * fluxY[1];
-            dpy[k] += dt / dx * fluxY[2];
-            dE[k] += dt / dx * fluxY[3];
+
+            drho[k] += (dt / dx) * fluxY[0];
+            dpx[k] += (dt / dx) * fluxY[1];
+            dpy[k] += (dt / dx) * fluxY[2];
+            dE[k] += (dt / dx) * fluxY[3];
         }
     }
     if (boundaryX === 'reflective') {
@@ -402,11 +453,11 @@ function integrationStep() {
             getStateAtFace(k, 'left', stateAtFaceArrayLeft);
             reflectBoundary(stateAtFaceArrayLeft, 'x', stateAtFaceArrayRight); // Reflective boundary: invert vx for left boundary
             computeFluxesAtFaces(stateAtFaceArrayRight, stateAtFaceArrayLeft, 'x', fluxX);
-            
-            drho[k] += dt / dx * fluxX[0];
-            dpx[k] += dt / dx * fluxX[1];
-            dpy[k] += dt / dx * fluxX[2];
-            dE[k] += dt / dx * fluxX[3];
+
+            drho[k] += (dt / dx) * fluxX[0];
+            dpx[k] += (dt / dx) * fluxX[1];
+            dpy[k] += (dt / dx) * fluxX[2];
+            dE[k] += (dt / dx) * fluxX[3];
         }
     }
     for (let j = 0; j < ny; j++) {
@@ -427,7 +478,7 @@ function integrationStep() {
 }
 
 let frameId = 0;
-function animationLoop() {    
+function animationLoop() {
     for (let i = 0; i < stepsPerFrame; i++) {
         integrationStep();
         computeTimeStep();
@@ -437,7 +488,7 @@ function animationLoop() {
 }
 
 function runSimulation() {
-    cellUpdates.length = 0; 
+    cellUpdates.length = 0;
     cancelAnimationFrame(frameId);
     computeConservedVariables();
     draw();
@@ -446,18 +497,37 @@ function runSimulation() {
 }
 
 const defaultConfig = {
-    nx: 192, ny: 192, solver: 'hllc', t: 0.0, courant: 0.5, gamma: 5/3, stepsPerFrame: 5,
-    initialCondition: 'uniformBox', ICParams: {}, uniformGravity: 0,
-    boundaryX: 'periodic', boundaryY: 'periodic',
-    sourcesActive: false, sources: [], solidBodiesActive: false, solidBodyColour: [0, 0, 0], cellUpdatesActive: false,
-    rhoMin: 0.01, rhoMax: 5, logScale: true, colorMap: 'ice',
+    nx: 192,
+    ny: 192,
+    solver: 'hllc',
+    t: 0.0,
+    courant: 0.5,
+    gamma: 5 / 3,
+    stepsPerFrame: 5,
+    initialCondition: 'uniformBox',
+    ICParams: {},
+    uniformGravity: 0,
+    boundaryX: 'periodic',
+    boundaryY: 'periodic',
+    sourcesActive: false,
+    sources: [],
+    solidBodiesActive: false,
+    solidBodyColour: [0, 0, 0],
+    cellUpdatesActive: false,
+    rhoMin: 0.01,
+    rhoMax: 5,
+    logScale: true,
+    colorMap: 'ice',
 };
 
-export function initialiseSimulation(simulationConfig, canvasElement = document.getElementById('sim')) {
+export function initialiseSimulation(
+    simulationConfig,
+    canvasElement = document.getElementById('sim'),
+) {
     const config = { ...defaultConfig, ...simulationConfig };
     nx = config.nx;
     ny = config.ny;
-    dx = 1/ Math.max(nx, ny);
+    dx = 1 / Math.max(nx, ny);
     solver = config.solver;
     initialCondition = config.initialCondition;
     sourcesActive = config.sourcesActive;
@@ -528,11 +598,21 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
 }
 
 const liveSettings = {
-    logScale: (value) => { logScale = value; },
-    colorMap: (value) => { colorMap = value; },
-    rhoMin: (value) => { rhoMin = value; },
-    rhoMax: (value) => { rhoMax = value; },
-    stepsPerFrame: (value) => { stepsPerFrame = value; },
+    logScale: (value) => {
+        logScale = value;
+    },
+    colorMap: (value) => {
+        colorMap = value;
+    },
+    rhoMin: (value) => {
+        rhoMin = value;
+    },
+    rhoMax: (value) => {
+        rhoMax = value;
+    },
+    stepsPerFrame: (value) => {
+        stepsPerFrame = value;
+    },
     uniformGravity: (value) => {
         uniformGravity = value;
         applyGravity = initialiseGravity(uniformGravity, nx, ny);

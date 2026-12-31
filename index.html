@@ -1,41 +1,49 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<meta name="robots" content="noindex">
-	<title>Otis: The Interactive Simulator</title>
-	<style>
-		body { max-width: 600px; margin: 2rem auto; padding: 0 1rem; font-family: sans-serif; }
-		canvas { width: 100%; border: 1px solid grey; }
-	</style>
-</head>
-<body>
-	<h1>Otis: The Interactive Simulator</h1>
-	<p id="dev-label" hidden>Development version</p>
-	<p>A small 2D hydrodynamics code that runs in your browser.</p>
-	<canvas id="sim"></canvas>
-	<label><input type="checkbox" id="logScale" unchecked> Log scale</label>
-	<select id="problem">
-	<option value="droplets">Droplets</option>
-	<option value="splash">Splash</option>
-	<option value="solidBody">Solid Body</option>
-    <option value="rayleighTaylor">Rayleigh-Taylor</option>
-    <option value="kelvinHelmholtz">Kelvin-Helmholtz</option>
-    <option value="sedovBlastWave">Blast wave</option>
-    <option value="jets">Jets</option>
-	<option value="cloud">Cloud</option>
-	</select>
-	<p id="description"></p>
-	<script>
-		// Show the label on localhost and on the /dev/ page, but not on the live one
-		const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
-		const isDev = location.pathname.includes('/dev/');
-		if (isLocal || isDev) {
-			document.getElementById('dev-label').hidden = false;
-			document.title = 'DEV ' + document.title;
-		}
-	</script>
-	<script type="module" src="main.js"></script>
-</body>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>Otis: The Interactive Simulator</title>
+        <style>
+            body {
+                max-width: 600px;
+                margin: 2rem auto;
+                padding: 0 1rem;
+                font-family: sans-serif;
+            }
+            canvas {
+                width: 100%;
+                border: 1px solid grey;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Otis: The Interactive Simulator</h1>
+        <p id="dev-label" hidden>Development version</p>
+        <p>A small 2D hydrodynamics code that runs in your browser.</p>
+        <canvas id="sim"></canvas>
+        <label><input type="checkbox" id="logScale" unchecked /> Log scale</label>
+        <select id="problem">
+            <option value="droplets">Droplets</option>
+            <option value="splash">Splash</option>
+            <option value="solidBody">Solid Body</option>
+            <option value="rayleighTaylor">Rayleigh-Taylor</option>
+            <option value="kelvinHelmholtz">Kelvin-Helmholtz</option>
+            <option value="sedovBlastWave">Blast wave</option>
+            <option value="jets">Jets</option>
+            <option value="cloud">Cloud</option>
+        </select>
+        <p id="description"></p>
+        <script>
+            // Show the label on localhost and on the /dev/ page, but not on the live one
+            const isLocal = ['localhost', '127.0.0.1'].includes(location.hostname);
+            const isDev = location.pathname.includes('/dev/');
+            if (isLocal || isDev) {
+                document.getElementById('dev-label').hidden = false;
+                document.title = 'DEV ' + document.title;
+            }
+        </script>
+        <script type="module" src="main.js"></script>
+    </body>
 </html>

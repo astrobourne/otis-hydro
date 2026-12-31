@@ -17,5 +17,5 @@ export function initialiseGravity(g, nx, ny) {
                 E[k] += 0.5 * g * (py[k] + pyOld) * dt;
             }
         }
-    }
+    };
 }

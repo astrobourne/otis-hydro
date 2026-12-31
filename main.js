@@ -22,15 +22,15 @@ description.textContent = config.description;
 
 // interaction
 const logBox = document.getElementById('logScale');
-logBox.addEventListener('change', () => updateConfig({ logScale: logBox.checked }));    
+logBox.addEventListener('change', () => updateConfig({ logScale: logBox.checked }));
 
-const blobRadius = 0.025 // units of box size;
+const blobRadius = 0.025; // units of box size;
 const blobMass = 5.0;
 const canvas = document.getElementById('sim');
 
 canvas.addEventListener('click', (event) => {
     const box = canvas.getBoundingClientRect();
-    const iClick = Math.floor((event.clientX - box.left) / box.width * nx);
+    const iClick = Math.floor(((event.clientX - box.left) / box.width) * nx);
     const jClick = Math.floor((1 - (event.clientY - box.top) / box.height) * ny);
     const massFactor = problemMenu.value === 'splash' ? 5.0 : 1; // Adjust mass factor based on the selected problem
     const radiusInCells = Math.floor(blobRadius * nx); // Convert blob radius to cell units
