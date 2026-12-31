@@ -42,4 +42,7 @@ export function initialiseGrid(nx, ny) {
     gridVariables.solidBodies = new Uint8Array(nx * ny).fill(0);
     gridVariables.solidBodiesVx = new Float64Array(nx * ny).fill(0);
     gridVariables.solidBodiesVy = new Float64Array(nx * ny).fill(0);
+    gridVariables.solidBodiesTemp = new Float64Array(nx * ny).fill(0);
+    gridVariables.solidBodiesVxTemp = new Float64Array(nx * ny).fill(0);
+    gridVariables.solidBodiesVyTemp = new Float64Array(nx * ny).fill(0);
 }

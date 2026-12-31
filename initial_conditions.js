@@ -14,21 +14,13 @@ const initialConditions = {
 let config;
 
 // Setup initial conditions.
-export function setInitialConditions(
-    initialCondition,
-    nx,
-    ny,
-    dx,
-    gridVariables,
-    index,
-    simulationConfig,
-) {
+export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables, index, simulationConfig) {
     config = simulationConfig;
     const setupFunction = initialConditions[initialCondition];
     if (!setupFunction) {
         throw new Error('Invalid initial condition specified.');
     }
-    const { rho, vx, vy, P, solidBodies } = gridVariables;
+    const { rho, vx, vy, P, solidBodies, solidBodiesVx, solidBodiesVy } = gridVariables;
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
@@ -37,6 +29,12 @@ export function setInitialConditions(
             [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
             if (config.solidBodiesActive && config.isSolid && config.isSolid(x, y)) {
                 solidBodies[k] = 1; // Mark this cell as a solid body
+                if (config.solidBodyVelocity) {
+                    [solidBodiesVx[k], solidBodiesVy[k]] = config.solidBodyVelocity(x, y);
+                } else {
+                    solidBodiesVx[k] = 0;
+                    solidBodiesVy[k] = 0;
+                }
             }
         }
     }
@@ -174,8 +172,7 @@ export const presetProblems = {
         sources: [],
         rhoMin: 0.01,
         rhoMax: 4,
-        description:
-            'Sedov blast wave: a strong explosion in a uniform medium, with reflective boundaries.',
+        description: 'Sedov blast wave: a strong explosion in a uniform medium, with reflective boundaries.',
     },
     jets: {
         initialCondition: 'uniformBox',
@@ -186,8 +183,7 @@ export const presetProblems = {
         sources: ['jet'],
         rhoMin: 0.01,
         rhoMax: 5,
-        description:
-            'Jets: a uniform medium with a jet source in the centre, with periodic boundaries.',
+        description: 'Jets: a uniform medium with a jet source in the centre, with periodic boundaries.',
     },
     cloud: {
         initialCondition: 'cloud',
@@ -200,8 +196,7 @@ export const presetProblems = {
         sources: ['wind'],
         rhoMin: 0.01,
         rhoMax: 20,
-        description:
-            'Cloud: a dense cloud in a uniform medium with a wind source and periodic boundaries.',
+        description: 'Cloud: a dense cloud in a uniform medium with a wind source and periodic boundaries.',
     },
     droplets: {
         initialCondition: 'hydrostatic',
@@ -238,10 +233,13 @@ export const presetProblems = {
         uniformGravity: 0,
         boundaryY: 'periodic',
         boundaryX: 'periodic',
-        sourcesActive: true,
-        sources: ['wind'],
+        //sourcesActive: true,
+        //sources: ['wind'],
         solidBodiesActive: true,
         isSolid: (x, y) => Math.hypot(x - 0.5, y - 0.5) < 0.1,
+        solidBodyVelocity: (x, y) => {
+            return [10, 0];
+        },
         solidBodyColour: [255, 0, 0],
         rhoMin: 0.01,
         rhoMax: 1,
