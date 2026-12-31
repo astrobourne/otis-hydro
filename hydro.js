@@ -204,6 +204,7 @@ function getStateAtFace(k, face, stateOut) {
 const cellUpdates = [];
 
 export function queueCellUpdate(i, j, property, value) {
+    if (!cellUpdatesActive) return;   // top of queueCellUpdate
     if (i < 0 || i >= nx || j < 0 || j >= ny) {
         console.error(`Invalid cell indices: i=${i}, j=${j}`);
         return;
@@ -408,6 +409,7 @@ function animationLoop() {
 }
 
 function runSimulation() {
+    cellUpdates.length = 0; 
     cancelAnimationFrame(frameId);
     computeConservedVariables();
     draw();

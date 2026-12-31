@@ -52,7 +52,7 @@ function setupSedovBlastWave(x, y) {
     let vy = 0.0;
     let P = 1e-5;
 
-    // Set up a high-pressure region in the center of the domain
+    // Set up a high-pressure region in the centre of the domain
     const r = Math.sqrt((x - 0.5) ** 2 + (y - 0.5) ** 2);
     if (r < 0.05) {
         P = 1000;
@@ -139,8 +139,8 @@ export const presetProblems ={
     rayleighTaylor:  { initialCondition: 'rayleighTaylor',  uniformGravity: -2, boundaryY: 'reflective', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.3,  rhoMax: 2.2, description: 'Rayleigh-Taylor instability: a dense fluid on top of a lighter fluid in a gravitational field.' },
     kelvinHelmholtz: { initialCondition: 'kelvinHelmholtz', uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: false, sources: [], rhoMin: 0.8,  rhoMax: 2.2, description: 'Kelvin-Helmholtz instability: two fluids with different densities moving at different velocities.' },
     sedovBlastWave:  { initialCondition: 'sedovBlastWave',  uniformGravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, sources: [], rhoMin: 0.01, rhoMax: 4 , description: 'Sedov blast wave: a strong explosion in a uniform medium, with reflective boundaries.' },
-    jets:            { initialCondition: 'uniformBox',      uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5, description: 'Jets: a uniform medium with a jet source in the center, with periodic boundaries.' },
-    cloud:           { initialCondition: 'cloud', nx: 512, ny: 128, uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20, description: 'Cloud: a uniform medium with a wind source and periodic boundaries.' },
+    jets:            { initialCondition: 'uniformBox',      uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5, description: 'Jets: a uniform medium with a jet source in the centre, with periodic boundaries.' },
+    cloud:           { initialCondition: 'cloud', nx: 512, ny: 128, uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20, description: 'Cloud: a dense cloud in a uniform medium with a wind source and periodic boundaries.' },
     droplets:        { initialCondition: 'hydrostatic', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 5, logScale: false , description: 'Droplets: a hydrostatic atmosphere with reflective boundaries. Click to add droplets of fluid, add more mass by clicking the same spot multiple times.' },
     splash:          { initialCondition: 'splitAtmosphere', nx: 148, ny: 148, uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 5, logScale: true, description: 'Splash: a hydrostatic atmosphere with a low density fluid sat ontop of a denser fluid, with reflective boundaries. Click to add droplets of fluid, add more mass by clicking the same spot multiple times.' }
 };
