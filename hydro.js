@@ -333,6 +333,7 @@ function integrationStep() {
             if ((boundaryX === 'reflective' && i === nx - 1) || (solidBodiesActive && solidBodies[kRight] && !solidBodies[k])) {
                 reflectBoundary(stateAtFaceArrayRight, 'x', stateAtFaceArrayLeft);
             } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kRight]) {
+                getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
                 reflectBoundary(stateAtFaceArrayLeft, 'x', stateAtFaceArrayRight);
             } else {
                 getStateAtFace(kRight, 'left', stateAtFaceArrayLeft);
@@ -343,6 +344,7 @@ function integrationStep() {
             if ((boundaryY === 'reflective' && j === ny - 1) || (solidBodiesActive && solidBodies[kUp] && !solidBodies[k])) {
                 reflectBoundary(stateAtFaceArrayUp, 'y', stateAtFaceArrayDown);
             } else if (solidBodiesActive && solidBodies[k] && !solidBodies[kUp]) {
+                getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
                 reflectBoundary(stateAtFaceArrayDown, 'y', stateAtFaceArrayUp);
             } else {
                 getStateAtFace(kUp, 'down', stateAtFaceArrayDown);
