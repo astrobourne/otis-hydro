@@ -24,11 +24,11 @@ let boundaryX, boundaryY;
 
 // initialise integration parameters
 let t, dt;
-let courant = 0.5;
-let stepsPerFrame = 5;
+let courant;
+let timePerFrame;
 
 // Set physical constants
-let gamma = 5 / 3;
+let gamma;
 
 // Set visualization parameters
 let rhoMin, rhoMax, logScale;
@@ -374,9 +374,23 @@ function updateSolidBodyPositions(dt) {
                 if (boundaryY === 'periodic') yBody = ((yBody % Ly) + Ly) % Ly;
                 if (body.isSolid(xBody, yBody)) {
                     solidBodies[k] = l + 1;
+                    if (boundaryX === 'reflective') {
+                        if (i <= 1 && body.velocity[0] < 0) body.hitX = true;
+                        if (i >= nx - 2 && body.velocity[0] > 0) body.hitX = true;
+                    }
+                    if (boundaryY === 'reflective') {
+                        if (j <= 1 && body.velocity[1] < 0) body.hitY = true;
+                        if (j >= ny - 2 && body.velocity[1] > 0) body.hitY = true;
+                    }
                 }
             }
         }
+    }
+    for (const body of bodies) {
+        if (body.hitX) body.velocity[0] *= -1;
+        if (body.hitY) body.velocity[1] *= -1;
+        body.hitX = false;
+        body.hitY = false;
     }
     return;
 }
@@ -587,8 +601,13 @@ function integrationStep() {
 }
 
 let frameId = 0;
+const maxFrameTime = 50; // milliseconds
+
 function animationLoop() {
-    for (let i = 0; i < stepsPerFrame; i++) {
+    const tNext = t + timePerFrame;
+    const start = performance.now();
+    while (tNext - t > 1e-12 && performance.now() - start < maxFrameTime) {
+        dt = Math.min(dt, tNext - t);
         integrationStep();
         computeTimeStep();
     }
@@ -612,7 +631,7 @@ const defaultConfig = {
     t: 0.0,
     courant: 0.5,
     gamma: 5 / 3,
-    stepsPerFrame: 5,
+    timePerFrame: 0.01,
     initialCondition: 'uniformBox',
     ICParams: {},
     uniformGravity: 0,
@@ -641,7 +660,11 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     jetActive = sources.includes('jet');
     windActive = sources.includes('wind');
     solidBodiesActive = config.solidBodiesActive;
-    bodies = config.bodies;
+    bodies = config.bodies.map((body) => ({
+        ...body,
+        velocity: [...body.velocity],
+        distance: [0, 0],
+    }));
     for (let l = 0; l < bodies.length; l++) {
         const body = bodies[l];
         if (!body.colour) {
@@ -657,7 +680,7 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     rhoMax = config.rhoMax;
     t = config.t;
     courant = config.courant;
-    stepsPerFrame = config.stepsPerFrame;
+    timePerFrame = config.timePerFrame;
     gamma = config.gamma;
     logScale = config.logScale;
     colorMap = config.colorMap;
@@ -722,8 +745,8 @@ const liveSettings = {
     rhoMax: (value) => {
         rhoMax = value;
     },
-    stepsPerFrame: (value) => {
-        stepsPerFrame = value;
+    timePerFrame: (value) => {
+        timePerFrame = value;
     },
     uniformGravity: (value) => {
         uniformGravity = value;
