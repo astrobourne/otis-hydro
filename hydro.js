@@ -42,7 +42,7 @@ let colorMap;
 let computeFluxesAtFaces;
 
 let vx, vy, P, rho, px, py, E, drho, dpx, dpy, dE, drho_dx, dvx_dx, dvy_dx, dP_dx, drho_dy, dvx_dy, dvy_dy, dP_dy, rho_half, vx_half, vy_half, P_half;
-let index, getState, computeSingleConservedVariable, computeConservedVariables, updatePrimitiveVariables, calculateSoundSpeed, resetChangeArrays;
+let index, getState, computeSingleConservedVariable, computeConservedVariables, updateSinglePrimitiveVariable, updatePrimitiveVariables, calculateSoundSpeed, resetChangeArrays;
 
 let applyGravity = initialiseGravity(uniformGravity, nx, ny);
 
@@ -231,6 +231,11 @@ function applyCellUpdates() {
             case 'P':
                 P[k] = value;
                 break;
+            case 'addMass': {
+                rho[k] += value;
+                updateSinglePrimitiveVariable(k);
+                break;
+            }
             default:
                 console.error(`Unknown property: ${property}`);
         }
@@ -474,6 +479,7 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     getState = helperFunctions.getState;
     computeSingleConservedVariable = helperFunctions.computeSingleConservedVariable;
     computeConservedVariables = helperFunctions.computeConservedVariables;
+    updateSinglePrimitiveVariable = helperFunctions.updateSinglePrimitiveVariable;
     updatePrimitiveVariables = helperFunctions.updatePrimitiveVariables;
     calculateSoundSpeed = helperFunctions.calculateSoundSpeed;
     resetChangeArrays = helperFunctions.resetChangeArrays;

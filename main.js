@@ -20,7 +20,7 @@ problemMenu.addEventListener('change', () => {
 });
 
 const blobRadius = 5;   // in cells, so 20 across
-const blobDensity = 8;
+const blobMass = 6;
 const canvas = document.getElementById('sim');
 
 
@@ -34,7 +34,7 @@ canvas.addEventListener('click', (event) => {
         for (let i = iClick - blobRadius; i <= iClick + blobRadius; i++) {
             const distance = Math.sqrt((i - iClick) ** 2 + (j - jClick) ** 2);
             if (distance < blobRadius) {
-                queueCellUpdate(i, j, 'rho', blobDensity);
+                queueCellUpdate(i, j, 'addMass', blobMass);
             }
         }
     }
