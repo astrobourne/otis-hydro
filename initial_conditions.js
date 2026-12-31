@@ -20,20 +20,18 @@ export function setInitialConditions(initialCondition, nx, ny, dx, gridVariables
     if (!setupFunction) {
         throw new Error('Invalid initial condition specified.');
     }
-    const { rho, vx, vy, P, solidBodies, solidBodiesVx, solidBodiesVy } = gridVariables;
+    const { rho, vx, vy, P, solidBodies } = gridVariables;
     for (let j = 0; j < ny; j++) {
         for (let i = 0; i < nx; i++) {
             const k = index(i, j);
             const x = (i + 0.5) * dx;
             const y = (j + 0.5) * dx;
             [rho[k], vx[k], vy[k], P[k]] = setupFunction(x, y);
-            if (config.solidBodiesActive && config.isSolid && config.isSolid(x, y)) {
-                solidBodies[k] = 1; // Mark this cell as a solid body
-                if (config.solidBodyVelocity) {
-                    [solidBodiesVx[k], solidBodiesVy[k]] = config.solidBodyVelocity(x, y);
-                } else {
-                    solidBodiesVx[k] = 0;
-                    solidBodiesVy[k] = 0;
+            if (config.solidBodiesActive) {
+                for (const [id, isSolid] of Object.entries(config.solidBodyLocations)) {
+                    if (isSolid(x, y)) {
+                        solidBodies[k] = id; // Mark this cell as a solid body
+                    }
                 }
             }
         }
@@ -236,14 +234,14 @@ export const presetProblems = {
         //sourcesActive: true,
         //sources: ['wind'],
         solidBodiesActive: true,
-        isSolid: (x, y) => Math.hypot(x - 0.5, y - 0.5) < 0.1,
-        solidBodyVelocity: (x, y) => {
-            return [10, 0];
+        solidBodyLocations: { 1: (x, y) => Math.hypot(x - 0.15, y - 0.5) < 0.1 },
+        solidBodyVelocities: {
+            1: [5, 0],
         },
         solidBodyColour: [255, 0, 0],
         rhoMin: 0.01,
         rhoMax: 1,
-        ICParams: { vx: 20.0, rho: 0.05 },
+        ICParams: { vx: 0.0, rho: 0.05 },
         description: 'ToDo',
     },
 };
