@@ -8,6 +8,9 @@ let config = initialiseSimulation(presetProblems.droplets);
 let nx = config.nx;
 let ny = config.ny;
 
+const description = document.getElementById('description');
+description.textContent = config.description;
+
 // interaction
 const logBox = document.getElementById('logScale');
 logBox.addEventListener('change', () => updateConfig({ logScale: logBox.checked }));    
@@ -18,6 +21,7 @@ problemMenu.addEventListener('change', () => {
     nx = config.nx;
     ny = config.ny;
     logBox.checked = config.logScale;
+    description.textContent = config.description;
 });
 
 const blobRadius = Math.floor(0.025 * nx);
