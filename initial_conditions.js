@@ -7,7 +7,8 @@ const initialConditions = {
     uniformBox: setupUniformBox,
     rayleighTaylor: setupRayleighTaylor,
     cloud: setupCloud,
-    hydrostatic: setupHydrostatic
+    hydrostatic: setupHydrostatic,
+    splitAtmosphere: setupSplitAtmosphere
 };
 
 let config;
@@ -100,6 +101,23 @@ function setupHydrostatic(x, y) {
     return [rho, vx, vy, P];
 }   
 
+function setupSplitAtmosphere(x, y) {
+    const g = config.uniformGravity;
+    let rho, vx, vy, P;
+    if (y > 0.5) {
+        rho = 0.1;
+    } else {
+        rho = 2;
+    }
+    vx = 0.0;
+    vy = 0.0;
+    P = 2.5 + g * rho * (y - 0.5);
+    if (P < 0) {
+        throw new Error(`Pressure is negative at (x=${x}, y=${y}). Check the gravity value.`);
+    }
+    return [rho, vx, vy, P];
+}  
+
 function setupCloud(x, y) {
     let rho, vx, vy, P;
     const r = Math.sqrt((x - 0.15) ** 2 + (y - 0.125) ** 2);
@@ -123,5 +141,6 @@ export const presetProblems ={
     sedovBlastWave:  { initialCondition: 'sedovBlastWave',  uniformGravity: 0,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, sources: [], rhoMin: 0.01, rhoMax: 4 },
     jets:            { initialCondition: 'uniformBox',      uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['jet'], rhoMin: 0.01, rhoMax: 5 },
     cloud:           { initialCondition: 'cloud', nx: 512, ny: 128, uniformGravity: 0,  boundaryY: 'periodic', boundaryX: 'periodic', sourcesActive: true,  sources: ['wind'], rhoMin: 0.01, rhoMax: 20 },
-    droplets:        { initialCondition: 'hydrostatic', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 1, rhoMax: 5, logScale: false }
+    droplets:        { initialCondition: 'hydrostatic', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 5, logScale: false },
+    splash:         { initialCondition: 'splitAtmosphere', uniformGravity: -2,  boundaryY: 'reflective', boundaryX: 'reflective', sourcesActive: false, cellUpdatesActive: true,  sources: ['droplets'], rhoMin: 0.01, rhoMax: 5, logScale: true }
 };

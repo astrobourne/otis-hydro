@@ -20,10 +20,8 @@ problemMenu.addEventListener('change', () => {
 });
 
 const blobRadius = 5;   // in cells, so 20 across
-const blobMass = 6;
+const blobMass = 5;
 const canvas = document.getElementById('sim');
-
-
 
 canvas.addEventListener('click', (event) => {
     const box = canvas.getBoundingClientRect();
