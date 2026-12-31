@@ -65,12 +65,7 @@ function setupSedovBlastWave(x, y) {
 }
 
 function setupUniformBox(x, y) {
-    const { ICParams } = config;
-    let rho = ICParams.hasOwnProperty('rho') ? ICParams.rho : 1.0;
-    let vx = ICParams.hasOwnProperty('vx') ? ICParams.vx : 0.0;
-    let vy = ICParams.hasOwnProperty('vy') ? ICParams.vy : 0.0;
-    let P = ICParams.hasOwnProperty('P') ? ICParams.P : 1.0;
-
+    const { rho, vx, vy, P } = { rho: 1.0, vx: 0.0, vy: 0.0, P: 1.0, ...config.ICParams };
     return [rho, vx, vy, P];
 }
 
