@@ -343,7 +343,7 @@ function addSourceTerms() {
     }
 }
 
-function updateSolidBodyPositions(t) {
+function updateSolidBodyPositions(dt) {
     if (!solidBodiesActive) {
         return;
     }
@@ -361,7 +361,9 @@ function updateSolidBodyPositions(t) {
             const y = (j + 0.5) * dx;
             for (let l = 0; l < bodies.length; l++) {
                 const body = bodies[l];
-                if (body.isSolid(x - body.velocity[0] * t, y - body.velocity[1] * t)) {
+                body.distance[0] += body.velocity[0] * dt;
+                body.distance[1] += body.velocity[1] * dt;
+                if (body.isSolid(x - body.distance[0], y - body.distance[1])) {
                     solidBodies[k] = l + 1; // Mark this cell as a solid body
                 }
             }
@@ -561,7 +563,7 @@ function integrationStep() {
     addSourceTerms();
     applyCellUpdates();
     applyGravity(dt);
-    updateSolidBodyPositions(t);
+    updateSolidBodyPositions(dt);
     updatePrimitiveVariables(t);
     fillEmptyCellsWithNeighbouringValues();
     t += dt;
@@ -624,6 +626,13 @@ export function initialiseSimulation(simulationConfig, canvasElement = document.
     windActive = sources.includes('wind');
     solidBodiesActive = config.solidBodiesActive;
     bodies = config.bodies;
+    for (let l = 0; l < bodies.length; l++) {
+        const body = bodies[l];
+        if (!body.colour) {
+            body.colour = [255, 0, 0]; // Default color red if not specified
+        }
+        body.distance = [0, 0];
+    }
     cellUpdatesActive = config.cellUpdatesActive;
     uniformGravity = config.uniformGravity;
     boundaryX = config.boundaryX;
