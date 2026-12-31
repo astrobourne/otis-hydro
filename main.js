@@ -17,22 +17,26 @@ problemMenu.addEventListener('change', () => {
     config = initialiseSimulation(presetProblems[problemMenu.value]);
     nx = config.nx;
     ny = config.ny;
+    if (config.logScale) {
+        logBox.checked = true;
+    }
 });
 
-const blobRadius = 5;   // in cells, so 20 across
-const blobMass = 5;
+const blobRadius = 5;
+const blobMass = 5.0;
 const canvas = document.getElementById('sim');
 
 canvas.addEventListener('click', (event) => {
     const box = canvas.getBoundingClientRect();
     const iClick = Math.floor((event.clientX - box.left) / box.width * nx);
     const jClick = Math.floor((1 - (event.clientY - box.top) / box.height) * ny);
+    const massFactor = problemMenu.value === 'splash' ? 5.0 : 1; // Adjust mass factor based on the selected problem
 
     for (let j = jClick - blobRadius; j <= jClick + blobRadius; j++) {
         for (let i = iClick - blobRadius; i <= iClick + blobRadius; i++) {
             const distance = Math.sqrt((i - iClick) ** 2 + (j - jClick) ** 2);
             if (distance < blobRadius) {
-                queueCellUpdate(i, j, 'addMass', blobMass);
+                queueCellUpdate(i, j, 'addMass', blobMass * massFactor);
             }
         }
     }
